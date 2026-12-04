@@ -53,7 +53,10 @@ export function renderBatch(root) {
     el('div', { class: 'panel panel-pad', style: 'margin-bottom:18px' }, [
       el('div', { class: 'panel-head' }, [
         el('div', { class: 'panel-title', html: '🖼️ 그림 일괄 등록' }),
-        el('span', { class: 'panel-note', html: `한 번에 최대 ${MAX_FILES}장 · 파일은 이 기기에만 저장됩니다` }),
+        el('div', { style: 'display:flex; gap:8px; align-items:center' }, [
+          el('span', { class: 'panel-note', html: `한 번에 최대 ${MAX_FILES}장 · 파일은 이 기기에만 저장됩니다` }),
+          el('button', { class: 'btn tiny ghost', type: 'button', style: 'display:none', onclick: () => input.click(), id: 'batch-add-more' }, ['＋ 그림 더 추가']),
+        ]),
       ]),
       zone,
       input,
@@ -135,7 +138,11 @@ export function renderBatch(root) {
   function renderTable() {
     tableWrap.innerHTML = '';
     renderSummary();
-    if (!rows.length) return;
+    const hasRows = rows.length > 0;
+    zone.style.display = hasRows ? 'none' : '';
+    const addMore = document.getElementById('batch-add-more');
+    if (addMore) addMore.style.display = hasRows ? '' : 'none';
+    if (!hasRows) return;
 
     const table = el('table', { class: 'batch-table' });
     const thead = el('thead', {}, [

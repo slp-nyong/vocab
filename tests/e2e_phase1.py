@@ -40,6 +40,13 @@ def check(name, condition, detail=""):
     print(f"{'PASS' if condition else 'FAIL'} · {name}{(' — ' + detail) if detail and not condition else ''}")
 
 
+def wait_toast_gone(page):
+    try:
+        page.wait_for_selector(".toast-item", state="detached", timeout=6000)
+    except Exception:
+        pass
+
+
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -176,6 +183,7 @@ def main():
         second_match = page.locator("table.batch-table tbody tr >> nth=1 >> select >> nth=0").input_value()
         check("'사과.png' 파일명 자동 매칭", first_match.startswith("voc_seed") and first_match != "__new__", first_match)
         check("'바나나.png' 파일명 자동 매칭", second_match.startswith("voc_seed") and second_match != "__new__", second_match)
+        wait_toast_gone(page)
         page.screenshot(path=str(WIP / "phase1_batch.png"))
         page.click(".batch-foot .btn.primary")
         page.wait_for_timeout(1200)
@@ -267,6 +275,7 @@ def main():
         # ---------------------------------------------------------------
         page.click("#adminTabs .admin-tab[data-panel=words]")
         page.wait_for_timeout(400)
+        wait_toast_gone(page)
 
         def layout(name, width, height, screenshot):
             page.set_viewport_size({"width": width, "height": height})
@@ -301,6 +310,7 @@ def main():
         page.locator(".word-card").first.click()
         page.wait_for_selector(".modal")
         page.wait_for_timeout(400)
+        wait_toast_gone(page)
         box = page.locator(".modal").bounding_box()
         footer_visible = page.locator(".modal-foot .btn.primary").is_visible()
         check("폰 편집 모달 화면 안에 표시", box["height"] <= 844 and box["y"] >= 0, str(box))
