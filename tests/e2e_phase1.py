@@ -81,15 +81,26 @@ def make_assets():
     for x, y in [(100, 130), (130, 150), (110, 160)]:
         d.ellipse((x - 4, y - 6, x + 4, y + 6), fill=(90, 60, 30, 255))
     apple_cut.save(assets / "사과_자른.png")
-    return [str(assets / "사과.png"), str(assets / "바나나.png"), str(assets / "사과_자른.png")]
+
+    big = Image.new("RGB", (2000, 2000), (255, 255, 255))
+    d = ImageDraw.Draw(big)
+    d.ellipse((100, 100, 1900, 1900), fill=(250, 200, 120), outline=(40, 40, 40), width=40)
+    big.save(assets / "large_test.png")
+    return [str(assets / "사과.png"), str(assets / "바나나.png"), str(assets / "사과_자른.png")], str(assets / "large_test.png")
 
 
 def main():
-    httpd = Server(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    port = httpd.server_address[1]
-    base = f"http://127.0.0.1:{port}/"
-    pngs = make_assets()
+    live_url = os.environ.get("VOCAB_BASE_URL")
+    httpd = None
+    if live_url:
+        base = live_url.rstrip("/") + "/"
+        print(f"대상: 실서버 {base}")
+    else:
+        httpd = Server(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+        base = f"http://127.0.0.1:{port}/"
+    pngs, big_png = make_assets()
     console_errors = []
 
     with sync_playwright() as p:
@@ -155,9 +166,15 @@ def main():
         check("신규 어휘 검색 노출", page.locator(".word-card").count() == 1)
         page.locator(".word-card").first.click()
         page.wait_for_selector(".modal")
+        # 편집기에서 큰 PNG 업로드 → 저장 시 1200px로 자동 축소되는지
+        with page.expect_file_chooser() as fc:
+            page.click(".modal .btn.tiny.primary")
+        fc.value.set_files(big_png)
+        page.wait_for_timeout(900)
+        check("편집기 기본 그림 업로드 미리보기", page.locator(".modal .image-main img").get_attribute("src").startswith("data:image/png"))
         page.fill(".modal input[maxlength='24']", "테스트낱말수정")
         page.click(".modal .modal-foot .btn.primary")
-        page.wait_for_timeout(700)
+        page.wait_for_timeout(900)
 
         page.reload(wait_until="networkidle")
         page.wait_for_selector(".word-card")
@@ -165,10 +182,18 @@ def main():
         page.wait_for_timeout(400)
         check("새로고침 후 수정 내용 유지(IndexedDB)", page.locator(".word-card").count() == 1,
               f"cards={page.locator('.word-card').count()}")
+        resized = page.evaluate("""async () => {
+          const db = await new Promise((res) => { const r = indexedDB.open('vocab_playground'); r.onsuccess = () => res(r.result); });
+          const words = await new Promise((res) => { const r = db.transaction('words').objectStore('words').getAll(); r.onsuccess = () => res(r.result); });
+          const w = words.find(x => x.word === '테스트낱말수정');
+          const a = await new Promise((res) => { const r = db.transaction('assets').objectStore('assets').get(w.images.default); r.onsuccess = () => res(r.result); });
+          return { width: a.width, height: a.height, mime: a.mime, source: a.source };
+        }""")
+        check("큰 그림은 저장 시 1200px로 자동 축소", resized["width"] == 1200 and resized["source"] == "upload", str(resized))
 
         page.locator(".word-card").first.click()
         page.wait_for_selector(".modal")
-        page.click(".modal .btn.soft-danger")
+        page.click(".modal .modal-foot .btn.soft-danger")
         page.wait_for_selector(".modal .btn.danger")
         page.click(".modal .btn.danger")
         page.wait_for_timeout(700)
@@ -346,7 +371,8 @@ def main():
 
         browser.close()
 
-    httpd.shutdown()
+    if httpd:
+        httpd.shutdown()
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

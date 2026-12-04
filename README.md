@@ -5,6 +5,7 @@ Phase 1 — 공통 어휘·그림 데이터베이스와 관리자 기능
 
 - 서비스 주소: **https://slp-nyong.github.io/vocab/**
 - 저장소: https://github.com/slp-nyong/vocab
+- **실서버 검증: 2026-12-04 E2E 39/39 PASS** (GitHub Pages 배포본 기준)
 - 비용: 서버·DB·API 없이 동작하는 **순수 정적 웹앱** (HTML/CSS/JavaScript + 브라우저 IndexedDB)
 
 ---
@@ -73,7 +74,7 @@ vocab-playground/
 │  ├─ backup.js          백업 내보내기/가져오기/초기화
 │  └─ app.js             시작점 · 화면 이동 · Phase 2~5 안내 화면
 ├─ tests/
-│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 37개 검사)
+│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 39개 검사)
 └─ (wip/ 는 개발 중 스크린샷·테스트 파일 · 배포 제외)
 ```
 
@@ -155,11 +156,17 @@ cd projects/vocab-playground
 python3 tests/e2e_phase1.py
 ```
 
-2026-12-04 실행 결과: **37/37 PASS** (Chromium headless)
+2026-12-04 실행 결과: **39/39 PASS** (Chromium headless · 로컬 빌드와 GitHub Pages 실서버 모두)
+
+실서버를 대상으로 검사할 때:
+
+```bash
+VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_phase1.py
+```
 
 검사 항목
 1. 초기 시드 72종 로드, 검색·품사·장소·그림 유무 필터, 필터 초기화
-2. 신규 어휘 등록 → 수정 → 새로고침 후 유지(IndexedDB) → 삭제
+2. 신규 어휘 등록 → 기본 그림 업로드(2000px → 1200px 자동 축소) → 수정 → 새로고침 후 유지(IndexedDB) → 삭제
 3. 테스트 PNG 3장 일괄 업로드 → `사과.png`·`바나나.png` 자동 매칭, `사과_자른.png` → 상태 그림 제안 → 일괄 반영 확인
 4. 배경 신규 등록 → JSON 내보내기 → 초기화 → 복원 후 어휘·배경·업로드 그림 복구
 5. PC(1280×800)·아이패드(820×1180)·아이폰(390×844) 가로 넘침 0, 모달 잘림 없음, JS 오류 0
