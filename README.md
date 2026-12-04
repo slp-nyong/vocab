@@ -58,6 +58,8 @@ python3 -m http.server 8000
 ```
 vocab-playground/
 ├─ index.html            화면 뼈대 · 4대 메뉴 + 관리자 탭
+├─ manifest.json         홈 화면 추가용 웹앱 정보
+├─ icon.svg · icon-192.png · icon-512.png · apple-touch-icon.png
 ├─ css/style.css         디자인 시스템 · 반응형(PC/패드/폰) · 인쇄 대비
 ├─ js/
 │  ├─ config.js          품사·장소·콘텐츠·범주·단계 등 공통 상수
