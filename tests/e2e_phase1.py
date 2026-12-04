@@ -285,52 +285,58 @@ def main():
         check("JSON 복원 후 업로드 그림(사과.png) 복구", restored["appleSource"] == "upload" and restored["appleName"] == "사과.png", str(restored))
 
         # ---------------------------------------------------------------
-        # 5. 뷰포트별 레이아웃 + 스크린샷
+        # 5. 뷰포트별 레이아웃 + 스크린샷 (깨끗한 초기 시드 상태의 새 브라우저)
         # ---------------------------------------------------------------
-        page.click("#adminTabs .admin-tab[data-panel=words]")
-        page.wait_for_timeout(400)
-        wait_toast_gone(page)
+        shot_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+        shot = shot_ctx.new_page()
+        shot.on("pageerror", lambda e: console_errors.append(f"pageerror(shot): {e}"))
+        shot.on("console", lambda m: console_errors.append(f"console.{m.type}(shot): {m.text}") if m.type == "error" else None)
+        shot.goto(base, wait_until="networkidle")
+        shot.wait_for_selector(".word-card")
+        wait_toast_gone(shot)
+        check("새 브라우저에서 초기 시드 72개 자동 생성", shot.locator(".word-card").count() == 72,
+              f"cards={shot.locator('.word-card').count()}")
 
         def layout(name, width, height, screenshot):
-            page.set_viewport_size({"width": width, "height": height})
-            page.wait_for_timeout(400)
-            page.evaluate("window.scrollTo(0, 0)")
-            page.wait_for_timeout(350)
-            overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            shot.set_viewport_size({"width": width, "height": height})
+            shot.wait_for_timeout(400)
+            shot.evaluate("window.scrollTo(0, 0)")
+            shot.wait_for_timeout(350)
+            overflow = shot.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
             check(f"{name} 가로 넘침 없음", overflow <= 1, f"overflow={overflow}px")
-            page.screenshot(path=str(WIP / screenshot))
+            shot.screenshot(path=str(WIP / screenshot))
 
         layout("PC 1280×800", 1280, 800, "phase1_pc.png")
         layout("아이패드 820×1180", 820, 1180, "phase1_pad.png")
         layout("아이폰 390×844", 390, 844, "phase1_phone.png")
 
         # 폰에서 5개 메뉴가 모두 보이는지 (짧은 라벨 + 가로 스크롤 안내)
-        nav_boxes = page.evaluate("""() => {
+        nav_boxes = shot.evaluate("""() => {
           const tabs = [...document.querySelectorAll('#nav .tab')];
           const nav = document.getElementById('nav');
           return tabs.map(t => { const r = t.getBoundingClientRect(); return { label: t.innerText.trim(), left: r.left, right: r.right, w: r.width, navLeft: nav.getBoundingClientRect().left, navRight: nav.getBoundingClientRect().right }; });
         }""")
         check("폰 상단 5개 메뉴 모두 표시", len(nav_boxes) == 5 and all(b["w"] > 30 for b in nav_boxes), str(nav_boxes))
-        active_visible = page.evaluate("""() => {
+        active_visible = shot.evaluate("""() => {
           const t = document.querySelector('#nav .tab.active');
           const r = t.getBoundingClientRect();
           return r.left >= 0 && r.right <= window.innerWidth + 1;
         }""")
         check("폰에서 현재 메뉴(관리자)가 화면 안에 보임", active_visible)
-        admin_tab_boxes = page.evaluate("""() => [...document.querySelectorAll('#adminTabs .admin-tab')].map(t => { const r = t.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; })""")
+        admin_tab_boxes = shot.evaluate("""() => [...document.querySelectorAll('#adminTabs .admin-tab')].map(t => { const r = t.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; })""")
         check("폰에서 관리자 4개 탭이 모두 화면 폭 안에 표시", len(admin_tab_boxes) == 4 and all(b["w"] > 60 and b["r"] <= 391 for b in admin_tab_boxes), str(admin_tab_boxes))
 
         # 폰에서 편집 모달이 잘리지 않는지
-        page.locator(".word-card").first.click()
-        page.wait_for_selector(".modal")
-        page.wait_for_timeout(400)
-        wait_toast_gone(page)
-        box = page.locator(".modal").bounding_box()
-        footer_visible = page.locator(".modal-foot .btn.primary").is_visible()
+        shot.locator(".word-card").first.click()
+        shot.wait_for_selector(".modal")
+        shot.wait_for_timeout(400)
+        box = shot.locator(".modal").bounding_box()
+        footer_visible = shot.locator(".modal-foot .btn.primary").is_visible()
         check("폰 편집 모달 화면 안에 표시", box["height"] <= 844 and box["y"] >= 0, str(box))
         check("폰 편집 모달 저장 버튼 보임", footer_visible)
-        page.screenshot(path=str(WIP / "phase1_phone_editor.png"))
-        page.keyboard.press("Escape")
+        shot.screenshot(path=str(WIP / "phase1_phone_editor.png"))
+        shot.keyboard.press("Escape")
+        shot_ctx.close()
 
         # ---------------------------------------------------------------
         # JS 오류 점검

@@ -73,7 +73,7 @@ vocab-playground/
 │  ├─ backup.js          백업 내보내기/가져오기/초기화
 │  └─ app.js             시작점 · 화면 이동 · Phase 2~5 안내 화면
 ├─ tests/
-│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 36개 검사)
+│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 37개 검사)
 └─ (wip/ 는 개발 중 스크린샷·테스트 파일 · 배포 제외)
 ```
 
@@ -155,7 +155,7 @@ cd projects/vocab-playground
 python3 tests/e2e_phase1.py
 ```
 
-2026-12-04 실행 결과: **36/36 PASS** (Chromium headless)
+2026-12-04 실행 결과: **37/37 PASS** (Chromium headless)
 
 검사 항목
 1. 초기 시드 72종 로드, 검색·품사·장소·그림 유무 필터, 필터 초기화
