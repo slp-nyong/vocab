@@ -73,7 +73,7 @@ vocab-playground/
 │  ├─ backup.js          백업 내보내기/가져오기/초기화
 │  └─ app.js             시작점 · 화면 이동 · Phase 2~5 안내 화면
 ├─ tests/
-│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 34개 검사)
+│  └─ e2e_phase1.py      실제 기능 E2E (Playwright, 36개 검사)
 └─ (wip/ 는 개발 중 스크린샷·테스트 파일 · 배포 제외)
 ```
 
@@ -155,12 +155,12 @@ cd projects/vocab-playground
 python3 tests/e2e_phase1.py
 ```
 
-2026-12-04 실행 결과: **34/34 PASS** (Chromium headless)
+2026-12-04 실행 결과: **36/36 PASS** (Chromium headless)
 
 검사 항목
 1. 초기 시드 72종 로드, 검색·품사·장소·그림 유무 필터, 필터 초기화
 2. 신규 어휘 등록 → 수정 → 새로고침 후 유지(IndexedDB) → 삭제
-3. 테스트 PNG 2장 일괄 업로드 → `사과.png`/`바나나.png` 자동 매칭 → 일괄 반영(그림 교체 확인)
+3. 테스트 PNG 3장 일괄 업로드 → `사과.png`·`바나나.png` 자동 매칭, `사과_자른.png` → 상태 그림 제안 → 일괄 반영 확인
 4. 배경 신규 등록 → JSON 내보내기 → 초기화 → 복원 후 어휘·배경·업로드 그림 복구
 5. PC(1280×800)·아이패드(820×1180)·아이폰(390×844) 가로 넘침 0, 모달 잘림 없음, JS 오류 0
 

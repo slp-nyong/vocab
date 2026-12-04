@@ -73,7 +73,15 @@ def make_assets():
     d.arc((20, 20, 220, 220), start=200, end=340, fill=(255, 201, 77, 255), width=56)
     d.arc((20, 20, 220, 220), start=200, end=340, fill=(40, 40, 40, 255), width=4)
     banana.save(assets / "바나나.png")
-    return [str(assets / "사과.png"), str(assets / "바나나.png")]
+
+    apple_cut = Image.new("RGBA", (240, 240), (0, 0, 0, 0))
+    d = ImageDraw.Draw(apple_cut)
+    d.ellipse((30, 60, 210, 220), fill=(250, 240, 220, 255), outline=(40, 40, 40, 255), width=8)
+    d.ellipse((86, 110, 154, 178), fill=(232, 85, 78, 255), outline=(40, 40, 40, 255), width=5)
+    for x, y in [(100, 130), (130, 150), (110, 160)]:
+        d.ellipse((x - 4, y - 6, x + 4, y + 6), fill=(90, 60, 30, 255))
+    apple_cut.save(assets / "사과_자른.png")
+    return [str(assets / "사과.png"), str(assets / "바나나.png"), str(assets / "사과_자른.png")]
 
 
 def main():
@@ -178,11 +186,14 @@ def main():
         page.wait_for_selector("table.batch-table tbody tr")
         page.wait_for_timeout(600)
         rows = page.locator("table.batch-table tbody tr").count()
-        check("일괄 업로드 확인 테이블 2행", rows == 2, f"rows={rows}")
+        check("일괄 업로드 확인 테이블 3행", rows == 3, f"rows={rows}")
         first_match = page.locator("table.batch-table tbody tr >> nth=0 >> select >> nth=0").input_value()
         second_match = page.locator("table.batch-table tbody tr >> nth=1 >> select >> nth=0").input_value()
+        third_role = page.locator("table.batch-table tbody tr >> nth=2 >> select >> nth=1").input_value()
+        third_state = page.locator("table.batch-table tbody tr >> nth=2 >> input[type=text]").input_value()
         check("'사과.png' 파일명 자동 매칭", first_match.startswith("voc_seed") and first_match != "__new__", first_match)
         check("'바나나.png' 파일명 자동 매칭", second_match.startswith("voc_seed") and second_match != "__new__", second_match)
+        check("'사과_자른.png' → 상태별 그림 '자른' 제안", third_role == "state" and third_state == "자른", f"{third_role}/{third_state}")
         wait_toast_gone(page)
         page.screenshot(path=str(WIP / "phase1_batch.png"))
         page.click(".batch-foot .btn.primary")
@@ -195,10 +206,13 @@ def main():
           const banana = words.find(w => w.word === '바나나');
           const a = all.find(x => x.id === apple.images.default);
           const b = all.find(x => x.id === banana.images.default);
-          return { a: a && a.source, b: b && b.source, aName: a && a.name, bName: b && b.name };
+          const st = all.find(x => x.id === apple.images.states['자른']);
+          return { a: a && a.source, b: b && b.source, aName: a && a.name, bName: b && b.name,
+                   state: st && st.source, stateName: st && st.name };
         }""")
         check("일괄 반영: 사과 기본 그림이 업로드 PNG로 교체", uploaded.get("a") == "upload" and uploaded.get("aName") == "사과.png", str(uploaded))
         check("일괄 반영: 바나나 기본 그림이 업로드 PNG로 교체", uploaded.get("b") == "upload" and uploaded.get("bName") == "바나나.png", str(uploaded))
+        check("일괄 반영: 사과 '자른' 상태 그림 등록", uploaded.get("state") == "upload" and uploaded.get("stateName") == "사과_자른.png", str(uploaded))
 
         # ---------------------------------------------------------------
         # 4. 배경 등록 → 백업 → 초기화 → 복원

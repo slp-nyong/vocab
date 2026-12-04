@@ -231,7 +231,7 @@ function blankWord() {
     difficulty: 1,
     speechNote: '',
     memo: '',
-    sortOrder: (store.words.at(-1)?.sortOrder || 0) + 1,
+    sortOrder: (store.words.length ? (store.words[store.words.length - 1].sortOrder || 0) : 0) + 1,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };

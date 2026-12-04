@@ -93,6 +93,7 @@ a { color: var(--brand-deep); }
   min-height: var(--appbar-h);
   padding: 10px clamp(16px, 3vw, 34px);
   background: rgba(255, 253, 250, 0.92);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
   backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--line);
 }
@@ -561,6 +562,7 @@ code {
 .modal {
   width: 100%;
   max-height: min(90vh, 900px);
+  max-height: min(90dvh, 900px);
   background: var(--card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
@@ -1115,6 +1117,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .modal-overlay { padding: 0; align-items: flex-end; }
   .modal {
     max-height: 92vh;
+    max-height: 92dvh;
     border-radius: 22px 22px 0 0;
     max-width: none;
     animation: sheet-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.05);
