@@ -1,0 +1,6 @@
+# 개발 중 파일 (배포하지 않음)
+wip/
+tests/smoke.py
+tests/ui_shots.py
+.DS_Store
+Thumbs.db
