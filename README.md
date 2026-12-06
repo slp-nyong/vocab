@@ -184,7 +184,7 @@ VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_seed_assets.
 VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_vocab83.py
 ```
 
-83어휘 반영 검사(교체 8 · 유지 11 · 추가 11, 54항목)는 `tests/e2e_vocab83.py`가 따로 확인합니다.
+83어휘 반영 검사(교체 8 · 유지 11 · 추가 11 · 시드 2 기기 자동 갱신, 61항목)는 `tests/e2e_vocab83.py`가 따로 확인합니다.
 
 그림 에셋 검사 항목
 1. 시드 83어휘 · 그림 88장 · 배경 2종, 임시 SVG 0건

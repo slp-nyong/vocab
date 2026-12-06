@@ -364,6 +364,89 @@ def main():
         page.fill(".toolbar input[type=search]", "")
         page.wait_for_timeout(300)
 
+        # ---------------------------------------------------------------
+        # 6. 이전 버전(시드 2 · 72어휘 · 옛 사물 그림) 기기 → 새로고침 시 83어휘 자동 반영
+        # ---------------------------------------------------------------
+        old_ctx = browser.new_context(viewport={"width": 1280, "height": 880})
+        oldp = old_ctx.new_page()
+        oldp.goto(base, wait_until="networkidle")
+        oldp.wait_for_selector(".word-card")
+        oldp.wait_for_timeout(700)
+        oldp.evaluate("""async (added) => {
+          const open = await new Promise((res) => { const r = indexedDB.open('vocab_playground'); r.onsuccess = () => res(r.result); });
+          const get = (s) => new Promise((res) => { const r = open.transaction(s).objectStore(s).getAll(); r.onsuccess = () => res(r.result); });
+          const words = await get('words');
+          const assets = await get('assets');
+          const oldSlug = { 냉장고: 'fridge', 가스레인지: 'gasstove', 인덕션: 'ny_induction', 전자레인지: 'microwave',
+                            식탁: 'diningtable', 의자: 'chair', 싱크대: 'kitchen_sink', 밥솥: 'b2_rice_cooker' };
+          const addedWords = words.filter((w) => added.includes(w.word));
+          const dropIds = new Set(addedWords.map((w) => w.id));
+          const dropAssets = new Set();
+          for (const w of addedWords) {
+            if (w.images.default) dropAssets.add(w.images.default);
+            Object.values(w.images.states || {}).forEach((id) => dropAssets.add(id));
+          }
+          const tx = open.transaction(['words', 'assets', 'meta'], 'readwrite');
+          const ws = tx.objectStore('words'); const as = tx.objectStore('assets');
+          for (const id of dropIds) ws.delete(id);
+          for (const id of dropAssets) as.delete(id);
+          // 교체 8종은 옛 그림 주소로 되돌려 둔다 (시드 2 기기와 같은 상태)
+          for (const w of words) {
+            if (oldSlug[w.word] && w.images.default) {
+              const a = assets.find((x) => x.id === w.images.default);
+              if (a) as.put({ ...a, dataUrl: `assets/art/${oldSlug[w.word]}.webp` });
+            }
+          }
+          tx.objectStore('meta').put({ key: 'seedVersion', value: 2 });
+          await new Promise((res) => { tx.oncomplete = res; });
+          return { words: words.length - addedWords.length, assets: assets.length - dropAssets.size };
+        }""", list(ADDED11.keys()))
+        before_state = oldp.evaluate("""async () => {
+          const open = await new Promise((res) => { const r = indexedDB.open('vocab_playground'); r.onsuccess = () => res(r.result); });
+          const get = (s) => new Promise((res) => { const r = open.transaction(s).objectStore(s).getAll(); r.onsuccess = () => res(r.result); });
+          const meta = (k) => new Promise((res) => { const r = open.transaction('meta').objectStore('meta').get(k); r.onsuccess = () => res(r.result?.value); });
+          return { words: (await get('words')).length, assets: (await get('assets')).length, v: await meta('seedVersion') };
+        }""")
+        check("옛 기기 상태 재현 = 시드 2 · 72어휘 · 77그림",
+              before_state == {"words": 72, "assets": 77, "v": 2}, str(before_state))
+        oldp.reload(wait_until="networkidle")
+        oldp.wait_for_selector(".word-card")
+        oldp.wait_for_timeout(1200)
+        after_state = oldp.evaluate("""async () => {
+          const open = await new Promise((res) => { const r = indexedDB.open('vocab_playground'); r.onsuccess = () => res(r.result); });
+          const get = (s) => new Promise((res) => { const r = open.transaction(s).objectStore(s).getAll(); r.onsuccess = () => res(r.result); });
+          const meta = (k) => new Promise((res) => { const r = open.transaction('meta').objectStore('meta').get(k); r.onsuccess = () => res(r.result?.value); });
+          const words = await get('words'); const assets = await get('assets');
+          const byId = Object.fromEntries(assets.map((a) => [a.id, a]));
+          const url = (n) => { const w = words.find((x) => x.word === n); return w && w.images.default ? byId[w.images.default]?.dataUrl : null; };
+          return { words: words.length, assets: assets.length, v: await meta('seedVersion'),
+                   front: ['냉장고','가스레인지','인덕션','전자레인지','식탁','의자','싱크대','밥솥'].map(url),
+                   added: ['물병','주전자','가위','쓰레기통','키친타월','앞치마','따르다','까다','앉다','섞다','젓다'].map(url),
+                   dup: Object.entries(words.reduce((m, w) => (m[w.word] = (m[w.word] || 0) + 1, m), {})).filter(([, n]) => n > 1).map(([w]) => w),
+                   cards: document.querySelectorAll('.word-card').length,
+                   loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
+        }""")
+        check("새로고침 한 번에 시드 3 · 83어휘 · 88그림 자동 갱신",
+              after_state["v"] == 3 and after_state["words"] == 83 and after_state["assets"] == 88 and after_state["cards"] == 83,
+              str({k: after_state[k] for k in ("v", "words", "assets", "cards")}))
+        check("갱신 후에도 중복 어휘 0건", not after_state["dup"], str(after_state["dup"]))
+        check("갱신 후 교체 8종 = 정면형 그림",
+              all(u == f"assets/art/{FRONT8[n]}.webp?v=3" for n, u in zip(FRONT8, after_state["front"])), str(after_state["front"]))
+        check("갱신 후 추가 11종 그림 연결", all(u and u.endswith("?v=3") for u in after_state["added"]), str(after_state["added"]))
+        check("갱신 후 카드 그림 표시(상단 83장 중)", after_state["loaded"] > 0, str(after_state["loaded"]))
+        oldp.screenshot(path=str(WIP / "vocab83_upgrade_from_v2.png"))
+        old_ctx.close()
+
+        # 옛 그림 주소는 서버에서 사라졌는지 (교체 확인)
+        old_codes = {}
+        for word, slug in OLD8.items():
+            try:
+                urllib.request.urlopen(base + f"assets/art/{slug}.webp", timeout=10)
+                old_codes[word] = 200
+            except Exception as e:
+                old_codes[word] = getattr(e, "code", "err")
+        check("옛 사물 그림 8장은 서버에서 제거(404)", all(c == 404 for c in old_codes.values()), str(old_codes))
+
         # 폰 화면
         phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         ph = phone.new_page()
@@ -395,7 +478,7 @@ def main():
         browser.close()
 
     # ---------------------------------------------------------------
-    # 6. 확인 시트 (교체 전/후 · 추가 11종) — 서버가 살아 있는 동안 받아 둔다
+    # 7. 확인 시트 (교체 전/후 · 추가 11종) — 서버가 살아 있는 동안 받아 둔다
     # ---------------------------------------------------------------
     before_after = []
     for word, slug in FRONT8.items():
