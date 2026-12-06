@@ -1,5 +1,5 @@
 """어휘 놀이터 Phase 1 · 실제 기능 E2E 검증
-1) 초기 시드(72종) 로드 + 품사/장소/검색 필터
+1) 초기 시드(83종) 로드 + 품사/장소/검색 필터
 2) 신규 어휘 등록 → 수정 → 삭제 → 새로고침 후 IndexedDB 영구 유지
 3) 테스트 PNG 2장 일괄 업로드 → 파일명 자동 매칭 확인 → 일괄 반영
 4) 배경 등록 → 백업 JSON 내보내기 → 초기화 → 복원 후 동일 데이터 복구
@@ -131,21 +131,21 @@ def main():
         search.fill("")
         page.select_option(".filters select >> nth=0", "동사")
         page.wait_for_timeout(300)
-        check("품사 필터 '동사' = 14개", page.locator(".word-card").count() == 14,
+        check("품사 필터 '동사' = 19개", page.locator(".word-card").count() == 19,
               f"cards={page.locator('.word-card').count()}")
 
         page.select_option(".filters select >> nth=0", "")
         page.select_option(".filters select >> nth=2", "주방")
         page.wait_for_timeout(300)
         place_count = page.locator(".word-card").count()
-        check("장소 필터 '주방' 동작", 40 <= place_count <= 72, f"cards={place_count}")
+        check("장소 필터 '주방' 동작", 40 <= place_count <= 83, f"cards={place_count}")
 
         page.select_option(".filters select >> nth=3", "no")
         page.wait_for_timeout(300)
         check("그림 없음 필터 = 0개", page.locator(".word-card").count() == 0)
         page.click("text=필터 초기화")
         page.wait_for_timeout(300)
-        check("필터 초기화 후 전체 복귀", page.locator(".word-card").count() == 72,
+        check("필터 초기화 후 전체 복귀", page.locator(".word-card").count() == 83,
               f"cards={page.locator('.word-card').count()}")
 
         # ---------------------------------------------------------------
@@ -158,7 +158,7 @@ def main():
         page.select_option(".modal .editor-fields select >> nth=1", "과일")
         page.click(".modal .modal-foot .btn.primary")
         page.wait_for_timeout(700)
-        check("신규 어휘 등록 후 카드 수 73", page.locator(".word-card").count() == 73,
+        check("신규 어휘 등록 후 카드 수 84", page.locator(".word-card").count() == 84,
               f"cards={page.locator('.word-card').count()}")
 
         search.fill("테스트낱말")
@@ -199,7 +199,7 @@ def main():
         page.wait_for_timeout(700)
         page.fill(".toolbar input[type=search]", "")
         page.wait_for_timeout(300)
-        check("어휘 삭제 후 72개 복귀", page.locator(".word-card").count() == 72,
+        check("어휘 삭제 후 83개 복귀", page.locator(".word-card").count() == 83,
               f"cards={page.locator('.word-card').count()}")
 
         # ---------------------------------------------------------------
@@ -266,8 +266,8 @@ def main():
         backup_path = WIP / "test_backup.json"
         download.save_as(str(backup_path))
         payload = json.loads(backup_path.read_text())
-        check("백업 JSON 내보내기(어휘 72 · 배경 3 · 업로드 그림 포함)",
-              len(payload["words"]) == 72 and len(payload["backgrounds"]) == 3
+        check("백업 JSON 내보내기(어휘 83 · 배경 3 · 업로드 그림 포함)",
+              len(payload["words"]) == 83 and len(payload["backgrounds"]) == 3
               and any(a.get("name") == "사과.png" for a in payload["assets"]),
               f"words={len(payload['words'])} bgs={len(payload['backgrounds'])} assets={len(payload['assets'])}")
 
@@ -283,7 +283,7 @@ def main():
               f"bg={page.locator('.bg-card').count()}")
         page.click("#adminTabs .admin-tab[data-panel=words]")
         page.wait_for_timeout(300)
-        check("초기화 후 어휘 72개", page.locator(".word-card").count() == 72,
+        check("초기화 후 어휘 83개", page.locator(".word-card").count() == 83,
               f"cards={page.locator('.word-card').count()}")
 
         # 복원(전체 덮어쓰기)
@@ -305,7 +305,7 @@ def main():
           const a = assets.find(x => x.id === apple.images.default);
           return { words: words.length, bgs, appleSource: a && a.source, appleName: a && a.name, hasNewBg: bgs >= 3 };
         }""")
-        check("JSON 복원 후 어휘 72개 유지", restored["words"] == 72, str(restored))
+        check("JSON 복원 후 어휘 83개 유지", restored["words"] == 83, str(restored))
         check("JSON 복원 후 신규 배경 복구", restored["bgs"] >= 3 and restored["hasNewBg"], str(restored))
         check("JSON 복원 후 업로드 그림(사과.png) 복구", restored["appleSource"] == "upload" and restored["appleName"] == "사과.png", str(restored))
 
@@ -319,7 +319,7 @@ def main():
         shot.goto(base, wait_until="networkidle")
         shot.wait_for_selector(".word-card")
         wait_toast_gone(shot)
-        check("새 브라우저에서 초기 시드 72개 자동 생성", shot.locator(".word-card").count() == 72,
+        check("새 브라우저에서 초기 시드 83개 자동 생성", shot.locator(".word-card").count() == 83,
               f"cards={shot.locator('.word-card').count()}")
 
         def layout(name, width, height, screenshot):

@@ -6,7 +6,16 @@ import { artDataUrl, backgroundDataUrl } from './art.js';
 import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js';
 
 // 시드 버전 — 그림·표기를 새로 반영할 때 올린다. 기기에 옛 시드가 있어도 db.js가 새 시드로 맞춘다.
-export const SEED_VERSION = 2;
+// 3 (2026-12-06): 사물 정면형 8종 교체 + 주방 어휘 11종 추가 (총 83어휘)
+export const SEED_VERSION = 3;
+
+// 그림 파일 캐시 버스팅 값 — 그림을 바꿀 때 SEED_VERSION과 함께 올린다.
+// 주소 끝에 ?v= 를 붙여 브라우저·CDN이 옛 그림을 쓰지 않게 한다.
+export const ART_VERSION = 3;
+
+function artPath(path) {
+  return path ? `${path}?v=${ART_VERSION}` : path;
+}
 
 const ALL_CONTENTS = CONTENTS.map((c) => c.key);
 
@@ -120,6 +129,23 @@ const SEED_TABLE = [
   ['아래', '개념어', '공간', '공간', ['주방', '교실'], { contents: ['learn', 'play'], difficulty: 1, speechNote: '[아래]' }],
   ['안', '개념어', '공간', '공간', ['주방', '교실'], { contents: ['learn', 'play'], difficulty: 1, speechNote: '[안]' }],
   ['밖', '개념어', '공간', '공간', ['주방', '놀이터'], { contents: ['learn', 'play'], difficulty: 1, speechNote: '[박]' }],
+
+  // ── 2026-12-06 추가 11종 (은영 님 승인) ──────────────────────────
+  // 기존 어휘의 id(순번 기반)를 흔들지 않도록 표 끝에 덧붙인다.
+  // 명사 6종 — 주방에서 함께 쓰는 사물
+  ['물병', '명사', '주방용품', '음료 용기', ['주방', '교실', '놀이터'], { difficulty: 1, speechNote: '[물병]', memo: '“물병에 물을 따라요”처럼 동작어와 함께 문장으로 확장한다.' }],
+  ['주전자', '명사', '주방용품', '조리 도구', ['주방'], { difficulty: 2, speechNote: '[주전자]', memo: '뜨거운 물이 든 주전자는 만지지 않는다는 안전 규칙과 함께 지도한다.' }],
+  ['가위', '명사', '주방용품', '조리 도구', ['주방', '교실'], { difficulty: 1, speechNote: '[가위]', memo: '“가위로 자르다”처럼 자르다와 짝지어 쓴다. 날카로운 부분은 함께 확인한다.' }],
+  ['쓰레기통', '명사', '생활용품', '주방 생활', ['주방', '교실', '아이 방'], { difficulty: 2, speechNote: '[쓰레기통]', memo: '“쓰레기는 쓰레기통에 버려요” 생활 규칙 문장으로 이어 준다.' }],
+  ['키친타월', '명사', '생활용품', '주방 생활', ['주방'], { difficulty: 2, speechNote: '[키친타월]', memo: '닦다·씻다 동작과 함께 “키친타월로 닦아요”로 연습한다.' }],
+  ['앞치마', '명사', '생활용품', '주방 생활', ['주방'], { difficulty: 2, speechNote: '[앞치마]', memo: '요리하기 전에 앞치마를 입는 순서 활동에 쓴다.' }],
+
+  // 동사 5종 — 요리·생활 순서로 이어지는 동작어
+  ['따르다', '동사', '사물 조작', '사물 조작', ['주방'], { contents: ['learn', 'scene'], difficulty: 2, speechNote: '[따르다]', relatedObjects: ['컵', '물병', '주전자'], memo: '“컵에 물을 따라요” 문장으로 목적어와 함께 익힌다.' }],
+  ['까다', '동사', '요리', '요리', ['주방'], { contents: ['learn', 'scene'], difficulty: 2, speechNote: '[까다]', relatedObjects: ['귤', '바나나', '감자'], memo: '“귤을 까요”처럼 과일 이름과 함께 쓴다. 까다 → 먹다 순서로 이어 준다.' }],
+  ['앉다', '동사', '기본 동작', '기본 동작', ['주방', '거실', '교실'], { contents: ['learn', 'scene'], difficulty: 1, speechNote: '[안따]', relatedObjects: ['의자', '식탁'], memo: '“의자에 앉아요”처럼 장소·사물과 함께 지도한다. 서다와 짝을 이룬다.' }],
+  ['섞다', '동사', '요리', '요리', ['주방'], { contents: ['learn', 'scene'], difficulty: 2, speechNote: '[석따]', relatedObjects: ['그릇', '숟가락'], memo: '“그릇에 담고 섞어요” 순서 문장으로 연습한다.' }],
+  ['젓다', '동사', '요리', '요리', ['주방'], { contents: ['learn', 'scene'], difficulty: 2, speechNote: '[젇따]', relatedObjects: ['냄비', '국자', '가스레인지'], memo: '“냄비를 젓어요”처럼 조리 순서(넣다 → 끓이다 → 젓다) 속에서 쓴다.' }],
 ];
 
 function slug(word) {
@@ -150,7 +176,7 @@ export function buildSeed() {
         state: '',
         name: `${word}.webp`,
         mime: 'image/webp',
-        dataUrl: defaultArt.file,
+        dataUrl: artPath(defaultArt.file),
         width: defaultArt.w,
         height: defaultArt.h,
         source: 'seed',
@@ -191,7 +217,7 @@ export function buildSeed() {
         state,
         name: `${word}_${state}.webp`,
         mime: stateArt ? 'image/webp' : 'image/svg+xml',
-        dataUrl: stateArt ? stateArt.file : stateSvg,
+        dataUrl: stateArt ? artPath(stateArt.file) : stateSvg,
         width: stateArt ? stateArt.w : 200,
         height: stateArt ? stateArt.h : 200,
         source: 'seed',
@@ -241,7 +267,7 @@ export function buildSeed() {
       offsetX: 0,
       offsetY: 0,
       image: kitchenDefault
-        ? { name: '주방_기본.webp', mime: 'image/webp', dataUrl: kitchenDefault.file, width: kitchenDefault.w, height: kitchenDefault.h, source: 'seed' }
+        ? { name: '주방_기본.webp', mime: 'image/webp', dataUrl: artPath(kitchenDefault.file), width: kitchenDefault.w, height: kitchenDefault.h, source: 'seed' }
         : { name: '주방_기본.svg', mime: 'image/svg+xml', dataUrl: backgroundDataUrl('주방', '기본'), width: 900, height: 600, source: 'seed' },
       createdAt: now,
       updatedAt: now,
@@ -259,7 +285,7 @@ export function buildSeed() {
       offsetX: 0,
       offsetY: 0,
       image: kitchenEmpty
-        ? { name: '주방_빈.webp', mime: 'image/webp', dataUrl: kitchenEmpty.file, width: kitchenEmpty.w, height: kitchenEmpty.h, source: 'seed' }
+        ? { name: '주방_빈.webp', mime: 'image/webp', dataUrl: artPath(kitchenEmpty.file), width: kitchenEmpty.w, height: kitchenEmpty.h, source: 'seed' }
         : { name: '주방_빈.svg', mime: 'image/svg+xml', dataUrl: backgroundDataUrl('주방', '빈'), width: 900, height: 600, source: 'seed' },
       createdAt: now,
       updatedAt: now,

@@ -1,6 +1,6 @@
 """어휘 놀이터 · 그림 에셋 반영 E2E 검증 (2026-12-06)
 
-1) 초기 시드 72어휘 · 그림 77장(기본 72 + 상태 5) · 배경 2종이 실제 WebP로 로드되는지
+1) 초기 시드 83어휘 · 그림 88장(기본 83 + 상태 5) · 배경 2종이 실제 WebP로 로드되는지
 2) 임시 SVG(data:image/svg) 잔존 0건, 그림 요청 HTTP 200 · 브라우저 디코드 성공
 3) 가족 7종 · 새 사물/개념 10종 · 상태 4종 표기(열린 냉장고/닫힌 냉장고/씻은 사과/자른 사과)
 4) 주방 기본/빈 배경 2종 — 빈 배경은 은영 님이 고른 v5 파일과 바이트 동일
@@ -109,10 +109,10 @@ def main():
         # ---------------------------------------------------------------
         # 1. 시드 · 그림 수
         # ---------------------------------------------------------------
-        check("초기 시드 어휘 72개", page.locator(".word-card").count() == 72,
+        check("초기 시드 어휘 83개", page.locator(".word-card").count() == 83,
               f"cards={page.locator('.word-card').count()}")
         stat = " ".join(page.inner_text("#dbStat").split())
-        check("상단 통계 '그림 77 · 배경 2'", "그림 77" in stat and "배경 2" in stat, stat)
+        check("상단 통계 '그림 88 · 배경 2'", "그림 88" in stat and "배경 2" in stat, stat)
 
         db_state = page.evaluate("""async () => {
           const db = await new Promise((res) => { const r = indexedDB.open('vocab_playground'); r.onsuccess = () => res(r.result); });
@@ -142,9 +142,9 @@ def main():
                       fridge: pick('냉장고').states, apple: pick('사과').states, egg: pick('계란').states },
           };
         }""")
-        check("시드 버전 2로 갱신", db_state["seedVersion"] == 2, str(db_state["seedVersion"]))
-        check("그림 자산 77장 · 임시 SVG 잔존 0건",
-              db_state["assets"] == 77 and db_state["svgCount"] == 0,
+        check("시드 버전 3으로 갱신", db_state["seedVersion"] == 3, str(db_state["seedVersion"]))
+        check("그림 자산 88장 · 임시 SVG 잔존 0건",
+              db_state["assets"] == 88 and db_state["svgCount"] == 0,
               f"assets={db_state['assets']} svg={db_state['svgCount']}")
         check("모든 자산이 WebP · assets/art/ 상대 경로", not db_state["nonWebp"] and not db_state["nonAssetPath"],
               f"nonWebp={db_state['nonWebp'][:3]} badPath={db_state['nonAssetPath'][:3]}")
@@ -177,7 +177,7 @@ def main():
 
         # 화면 카드 72장 모두 그림 표시
         card_imgs = page.evaluate("""() => [...document.querySelectorAll('.word-card img')].map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth }))""")
-        check("화면 카드 72장 모두 그림 표시", len(card_imgs) == 72 and all(i["w"] > 0 for i in card_imgs),
+        check("화면 카드 83장 모두 그림 표시", len(card_imgs) == 83 and all(i["w"] > 0 for i in card_imgs),
               str([i for i in card_imgs if not i["w"]][:3]))
         check("카드 그림이 임시 SVG가 아님", all(not str(i["src"]).startswith("data:image/svg") for i in card_imgs))
 
@@ -190,17 +190,17 @@ def main():
         check("가족 7종 파일명", all(v["default"]["dataUrl"].startswith("assets/art/ny_") for v in fam.values()),
               str({k: v["default"]["dataUrl"] for k, v in fam.items()}))
         new_items = db_state["sample"]["newItems"]
-        check("새 어휘 10종 모두 그림", all(new_items.values()) and all("/ny_" in v for v in new_items.values()), str(new_items))
+        check("새 어휘 10종 모두 그림(인덕션은 정면형)", all(new_items.values()) and all(("/ny_" in v or "/front_" in v) for v in new_items.values()), str(new_items))
         fridge = db_state["sample"]["fridge"]
         apple = db_state["sample"]["apple"]
         egg = db_state["sample"]["egg"]
         check("냉장고 상태 2종 = 열린/닫힌 파일",
-              fridge.get("열린", {}).get("dataUrl") == "assets/art/state_fridge_open.webp"
-              and fridge.get("닫힌", {}).get("dataUrl") == "assets/art/state_fridge_closed.webp", str(fridge))
+              fridge.get("열린", {}).get("dataUrl") == "assets/art/state_fridge_open.webp?v=3"
+              and fridge.get("닫힌", {}).get("dataUrl") == "assets/art/state_fridge_closed.webp?v=3", str(fridge))
         check("사과 상태 2종 = 씻은/자른 파일",
-              apple.get("씻은", {}).get("dataUrl") == "assets/art/state_apple_washed.webp"
-              and apple.get("자른", {}).get("dataUrl") == "assets/art/state_apple_cut.webp", str(apple))
-        check("계란 '깬' 상태 그림 유지", egg.get("깬", {}).get("dataUrl") == "assets/art/egg_broken.webp", str(egg))
+              apple.get("씻은", {}).get("dataUrl") == "assets/art/state_apple_washed.webp?v=3"
+              and apple.get("자른", {}).get("dataUrl") == "assets/art/state_apple_cut.webp?v=3", str(apple))
+        check("계란 '깬' 상태 그림 유지", egg.get("깬", {}).get("dataUrl") == "assets/art/egg_broken.webp?v=3", str(egg))
 
         # 편집기 안 표기 확인
         labels = {}
@@ -229,7 +229,7 @@ def main():
         # ---------------------------------------------------------------
         bgs = db_state["backgrounds"]
         check("배경 2종 = 기본/빈", [b["type"] for b in bgs] == ["기본", "빈"], str(bgs))
-        check("배경 파일 경로", [b["src"] for b in bgs] == ["assets/bg/kitchen_default.webp", "assets/bg/kitchen_empty.webp"], str([b['src'] for b in bgs]))
+        check("배경 파일 경로", [b["src"] for b in bgs] == ["assets/bg/kitchen_default.webp?v=3", "assets/bg/kitchen_empty.webp?v=3"], str([b['src'] for b in bgs]))
         hashes = page.evaluate("""async () => {
           const hash = async (url) => {
             const buf = await (await fetch(url)).arrayBuffer();
@@ -303,13 +303,13 @@ def main():
           const assets = await get('assets');
           const bgs = await get('backgrounds');
           return { version: await meta('seedVersion'), svg: assets.filter((a) => /^data:image\\/svg/.test(a.dataUrl)).length,
-                   webp: assets.filter((a) => /\\.webp$/.test(a.dataUrl)).length, bgWebp: bgs.filter((b) => /\\.webp$/.test(b.image.dataUrl)).length,
+                   webp: assets.filter((a) => /\\.webp(\\?|$)/.test(a.dataUrl)).length, bgWebp: bgs.filter((b) => /\\.webp(\\?|$)/.test(b.image.dataUrl)).length,
                    loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
         }""")
-        check("옛 시드(SVG 77장) → 새 WebP 77장 자동 갱신",
-              old_count == 77 and after["version"] == 2 and after["svg"] == 0 and after["webp"] == 77 and after["bgWebp"] == 2,
+        check("옛 시드(SVG 88장) → 새 WebP 88장 자동 갱신",
+              old_count == 88 and after["version"] == 3 and after["svg"] == 0 and after["webp"] == 88 and after["bgWebp"] == 2,
               f"old={old_count} after={after}")
-        check("갱신 후 카드 그림 72장 표시", after["loaded"] == 72, str(after))
+        check("갱신 후 카드 그림 83장 표시", after["loaded"] == 83, str(after))
         ctx2.close()
 
         # ---------------------------------------------------------------
