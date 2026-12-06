@@ -373,14 +373,33 @@ export function parseFilename(fileName) {
   const second = parts.length > 1 ? parts.slice(1).join(' ') : '';
 
   const normalized = (s) => s.replace(/\s+/g, '');
-  let match = store.words.find((w) => normalized(w.word) === normalized(first));
-  if (!match) {
-    // '사과그림', '사과_1' 같은 이름도 최대한 붙여 본다
-    match = store.words.find((w) => normalized(first).startsWith(normalized(w.word)) && normalized(w.word).length >= 2);
+  const findWord = (name) => {
+    const target = normalized(name);
+    return store.words.find((w) => normalized(w.word) === target)
+      || store.words.find((w) => target.startsWith(normalized(w.word)) && normalized(w.word).length >= 2);
+  };
+
+  let match = findWord(first);
+
+  // '열린_냉장고', '씻은_사과'처럼 상태 이름이 앞에 오는 파일명
+  const knownStates = new Set([
+    ...STATE_PRESETS,
+    ...store.words.flatMap((w) => Object.keys(w.images?.states || {})),
+  ]);
+  if (!match && second && knownStates.has(first)) {
+    const prefixMatch = findWord(second);
+    if (prefixMatch) {
+      return {
+        word: prefixMatch.word,
+        state: normalized(first),
+        match: prefixMatch,
+      };
+    }
   }
-  const looksState = second && (STATE_PRESETS.includes(second) || second.length <= 4);
+
+  const looksState = second && (knownStates.has(second) || second.length <= 4);
   return {
-    word: first,
+    word: match ? match.word : first,
     state: looksState ? second.replace(/\s+/g, '') : '',
     match: match || null,
   };

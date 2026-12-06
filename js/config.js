@@ -35,6 +35,20 @@ export const STATE_PRESETS = [
   '큰', '작은', '비어 있는', '가득 찬', '젖은', '마른',
 ];
 
+// 상태 그림의 화면 표기 — 은영 님 요청 표기(2026-12-05)
+// 저장되는 상태 이름(state)은 그대로 두고, 화면에 보이는 이름만 '열린 냉장고'처럼 맞춘다.
+export const STATE_LABEL_OVERRIDES = {
+  '냉장고|열린': '열린 냉장고',
+  '냉장고|닫힌': '닫힌 냉장고',
+  '사과|씻은': '씻은 사과',
+  '사과|자른': '자른 사과',
+};
+
+export function stateLabel(word, state) {
+  if (!state) return '';
+  return STATE_LABEL_OVERRIDES[`${word}|${state}`] || `${state} ${word}`;
+}
+
 // 품사별 기본 의미 범주 (관리자에서 자유롭게 추가·수정 가능)
 export const DEFAULT_CATEGORIES = {
   명사: [

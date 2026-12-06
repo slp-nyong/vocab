@@ -1,8 +1,12 @@
 // 어휘 놀이터 · 초기 시드 데이터
-// 기획서 24번 '주방 우선 어휘' 전체 + 기본 형용사·개념어, 임시 그림(뇽이 심플 스타일), 주방 배경 2종.
+// 기획서 24번 '주방 우선 어휘' 전체 + 기본 형용사·개념어, 승인된 그림(assets/art) + 주방 배경 2종.
 
 import { DEFAULT_CATEGORIES, UNCATEGORIZED, CONTENTS } from './config.js';
-import { artDataUrl, backgroundDataUrl, hasArt } from './art.js';
+import { artDataUrl, backgroundDataUrl } from './art.js';
+import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js';
+
+// 시드 버전 — 그림·표기를 새로 반영할 때 올린다. 기기에 옛 시드가 있어도 db.js가 새 시드로 맞춘다.
+export const SEED_VERSION = 2;
 
 const ALL_CONTENTS = CONTENTS.map((c) => c.key);
 
@@ -136,7 +140,7 @@ export function buildSeed() {
     const rel = RELATION_DEFAULTS[category] || { verbs: [], objects: [], concepts: [] };
     const imageIds = { default: null, extra: [], states: {} };
 
-    const defaultArt = artDataUrl(word);
+    const defaultArt = seedArt(word);
     if (defaultArt) {
       const assetId = `img_seed_${slug(word)}_${index + 1}_d`;
       assets.push({
@@ -144,31 +148,52 @@ export function buildSeed() {
         wordId,
         role: 'default',
         state: '',
-        name: `${word}.svg`,
-        mime: 'image/svg+xml',
-        dataUrl: defaultArt,
-        width: 200,
-        height: 200,
+        name: `${word}.webp`,
+        mime: 'image/webp',
+        dataUrl: defaultArt.file,
+        width: defaultArt.w,
+        height: defaultArt.h,
         source: 'seed',
         createdAt: now,
       });
       imageIds.default = assetId;
+    } else {
+      // 매니페스트에 없는 어휘만 임시 SVG로 대신한다.
+      const fallbackArt = artDataUrl(word);
+      if (fallbackArt) {
+        const assetId = `img_seed_${slug(word)}_${index + 1}_d`;
+        assets.push({
+          id: assetId,
+          wordId,
+          role: 'default',
+          state: '',
+          name: `${word}.svg`,
+          mime: 'image/svg+xml',
+          dataUrl: fallbackArt,
+          width: 200,
+          height: 200,
+          source: 'seed',
+          createdAt: now,
+        });
+        imageIds.default = assetId;
+      }
     }
 
     (extra.states || []).forEach((state, si) => {
-      const stateArt = artDataUrl(`${word}|${state}`);
-      if (!stateArt) return;
+      const stateArt = seedStateArt(word, state);
+      const stateSvg = stateArt ? null : artDataUrl(`${word}|${state}`);
+      if (!stateArt && !stateSvg) return;
       const assetId = `img_seed_${slug(word)}_${index + 1}_s${si + 1}`;
       assets.push({
         id: assetId,
         wordId,
         role: 'state',
         state,
-        name: `${word}_${state}.svg`,
-        mime: 'image/svg+xml',
-        dataUrl: stateArt,
-        width: 200,
-        height: 200,
+        name: `${word}_${state}.webp`,
+        mime: stateArt ? 'image/webp' : 'image/svg+xml',
+        dataUrl: stateArt ? stateArt.file : stateSvg,
+        width: stateArt ? stateArt.w : 200,
+        height: stateArt ? stateArt.h : 200,
         source: 'seed',
         createdAt: now,
       });
@@ -200,6 +225,9 @@ export function buildSeed() {
     });
   });
 
+  const kitchenDefault = seedBackgroundArt('kitchen_default');
+  const kitchenEmpty = seedBackgroundArt('kitchen_empty');
+
   const backgrounds = [
     {
       id: 'bg_seed_kitchen_default',
@@ -212,14 +240,9 @@ export function buildSeed() {
       scale: 100,
       offsetX: 0,
       offsetY: 0,
-      image: {
-        name: '주방_기본.svg',
-        mime: 'image/svg+xml',
-        dataUrl: backgroundDataUrl('주방', '기본'),
-        width: 900,
-        height: 600,
-        source: 'seed',
-      },
+      image: kitchenDefault
+        ? { name: '주방_기본.webp', mime: 'image/webp', dataUrl: kitchenDefault.file, width: kitchenDefault.w, height: kitchenDefault.h, source: 'seed' }
+        : { name: '주방_기본.svg', mime: 'image/svg+xml', dataUrl: backgroundDataUrl('주방', '기본'), width: 900, height: 600, source: 'seed' },
       createdAt: now,
       updatedAt: now,
       seeded: true,
@@ -235,14 +258,9 @@ export function buildSeed() {
       scale: 100,
       offsetX: 0,
       offsetY: 0,
-      image: {
-        name: '주방_빈.svg',
-        mime: 'image/svg+xml',
-        dataUrl: backgroundDataUrl('주방', '빈'),
-        width: 900,
-        height: 600,
-        source: 'seed',
-      },
+      image: kitchenEmpty
+        ? { name: '주방_빈.webp', mime: 'image/webp', dataUrl: kitchenEmpty.file, width: kitchenEmpty.w, height: kitchenEmpty.h, source: 'seed' }
+        : { name: '주방_빈.svg', mime: 'image/svg+xml', dataUrl: backgroundDataUrl('주방', '빈'), width: 900, height: 600, source: 'seed' },
       createdAt: now,
       updatedAt: now,
       seeded: true,
@@ -263,15 +281,15 @@ export function buildSeed() {
     assets,
     backgrounds,
     categories,
-    seedVersion: 1,
+    seedVersion: SEED_VERSION,
     seededAt: now,
   };
 }
 
 export function seedMatchesArt() {
   return SEED_TABLE.every(([word, , , , , extra = {}]) => {
-    if (!hasArt(word)) return false;
-    return (extra.states || []).every((s) => hasArt(`${word}|${s}`));
+    if (!seedArt(word)) return false;
+    return (extra.states || []).every((s) => Boolean(seedStateArt(word, s)));
   });
 }
 

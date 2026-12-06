@@ -9,7 +9,7 @@ import {
   store, saveWord, deleteWordCascade, findWordByName, addAsset, removeAsset, addCategory,
   removeCategory, assetsOfWord, stats,
 } from './db.js';
-import { POS_LIST, PLACES, CONTENTS, DIFFICULTY, STATE_PRESETS, UNCATEGORIZED } from './config.js';
+import { POS_LIST, PLACES, CONTENTS, DIFFICULTY, STATE_PRESETS, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 import { renderBatch } from './batch.js';
 import { renderBackgrounds } from './backgrounds.js';
@@ -365,9 +365,10 @@ export function openWordEditor(wordId) {
     stateList.innerHTML = '';
     const states = Object.entries(draft.images.states || {});
     states.forEach(([stateName, assetId]) => {
+      const label = stateLabel(draft.word, stateName);
       const item = el('div', { class: 'state-item' }, [
-        el('img', { src: currentUrl(assetId) || placeholderArt(stateName), alt: `${stateName} 그림` }),
-        el('span', { class: 'state-name', title: stateName, html: esc(stateName) }),
+        el('img', { src: currentUrl(assetId) || placeholderArt(stateName), alt: `${label} 그림` }),
+        el('span', { class: 'state-name', title: label, html: esc(label) }),
       ]);
       const x = el('button', { class: 'state-x', type: 'button', 'aria-label': `${stateName} 그림 삭제`, html: '✕' });
       x.addEventListener('click', () => {
@@ -648,7 +649,7 @@ export function openWordEditor(wordId) {
       el('p', { class: 'field-hint', html: '그림을 끌어다 놓아도 바뀝니다. 투명 PNG는 체크무늬로 확인하세요.' }),
     ]),
     el('div', { class: 'section' }, [
-      el('div', { class: 'section-title', html: '상태별 그림 <span class="badge mint">씻은 · 자른 · 열린</span>' }),
+      el('div', { class: 'section-title', html: '상태별 그림 <span class="badge mint">열린 냉장고 · 씻은 사과</span>' }),
       stateList,
     ]),
     el('div', { class: 'section' }, [

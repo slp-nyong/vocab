@@ -3,7 +3,7 @@
 // 모든 데이터는 브라우저(기기) 안에만 저장되며 외부 서버로 보내지 않는다.
 
 import { DB_NAME, DB_VERSION, SCHEMA_VERSION, UNCATEGORIZED } from './config.js';
-import { buildSeed } from './seed.js';
+import { buildSeed, SEED_VERSION } from './seed.js';
 
 let dbPromise = null;
 
@@ -88,6 +88,23 @@ async function clearStores(names) {
   });
 }
 
+// 여러 저장소를 한 트랜잭션으로 통째로 바꿔 쓴다 (시드 갱신용)
+async function replaceStores(records) {
+  const db = await openDB();
+  const names = Object.keys(records);
+  const tx = db.transaction(names, 'readwrite');
+  for (const name of names) {
+    const store = tx.objectStore(name);
+    store.clear();
+    for (const rec of records[name]) store.put(rec);
+  }
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 async function deleteOne(storeName, key) {
   const db = await openDB();
   const tx = db.transaction(storeName, 'readwrite');
@@ -108,6 +125,8 @@ export async function initDB() {
   const wordCount = (await getAll('words')).length;
   if (!seeded || wordCount === 0) {
     await seedDatabase();
+  } else if (Number(seeded) < SEED_VERSION) {
+    await upgradeSeed();
   }
   const categories = await getMeta('categories');
   if (!categories) {
@@ -116,6 +135,53 @@ export async function initDB() {
   }
   await setMeta('schemaVersion', SCHEMA_VERSION);
   await refreshStore();
+}
+
+// 기기에 있던 옛 시드(임시 SVG 그림·옛 배경)를 새 시드 그림으로 바꾼다.
+// 사용자가 직접 등록한 어휘·그림·배경과, 시드 어휘에 올린 업로드 그림은 그대로 둔다.
+export async function upgradeSeed() {
+  const seed = buildSeed();
+  const [existingWords, existingAssets, existingBackgrounds] = await Promise.all([
+    getAll('words'),
+    getAll('assets'),
+    getAll('backgrounds'),
+  ]);
+  const sourceOf = new Map(existingAssets.map((a) => [a.id, a.source]));
+  const oldById = new Map(existingWords.map((w) => [w.id, w]));
+  const seedWordIds = new Set(seed.words.map((w) => w.id));
+
+  const mergedSeedWords = seed.words.map((next) => {
+    const old = oldById.get(next.id);
+    if (!old) return next;
+    const images = {
+      default: next.images.default,
+      extra: old.images?.extra || [],
+      states: { ...next.images.states },
+    };
+    // 사용자가 올린 기본 그림은 유지 (시드 그림만 새것으로 교체)
+    if (old.images?.default && sourceOf.get(old.images.default) === 'upload') {
+      images.default = old.images.default;
+    }
+    // 사용자가 올린 상태 그림도 유지
+    for (const [state, assetId] of Object.entries(old.images?.states || {})) {
+      if (sourceOf.get(assetId) === 'upload') images.states[state] = assetId;
+    }
+    return { ...old, word: next.word, images, seeded: true };
+  });
+
+  const userWords = existingWords.filter((w) => !seedWordIds.has(w.id));
+  const userAssets = existingAssets.filter((a) => a.source !== 'seed');
+  const seedBgIds = new Set(seed.backgrounds.map((b) => b.id));
+  const userBackgrounds = existingBackgrounds.filter((b) => !seedBgIds.has(b.id));
+
+  await replaceStores({
+    words: [...mergedSeedWords, ...userWords],
+    assets: [...seed.assets, ...userAssets],
+    backgrounds: [...seed.backgrounds, ...userBackgrounds],
+  });
+  await setMeta('seedVersion', SEED_VERSION);
+  await refreshStore();
+  return { from: 'older', words: mergedSeedWords.length, assets: seed.assets.length };
 }
 
 export async function seedDatabase() {
