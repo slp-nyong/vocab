@@ -1,21 +1,21 @@
 # 어휘 놀이터 (Vocabulary Playground)
 
 **소통의 즐거움 LAB** · 언어치료사를 위한 참여형 어휘 중재 웹앱
-Phase 1 — 공통 어휘·그림 데이터베이스와 관리자 기능
+Phase 1 — 공통 어휘·그림 데이터베이스와 관리자 기능 · Phase 2 — ① 어휘 배움터
 
 - 서비스 주소: **https://slp-nyong.github.io/vocab/**
 - 저장소: https://github.com/slp-nyong/vocab
-- **실서버 검증: 2026-12-06 그림 에셋 E2E 37/37 PASS · 2026-12-04 기능 E2E 39/39 PASS** (GitHub Pages 배포본 기준)
+- **실서버 검증: 2026-12-06 어휘 배움터 E2E 71/71 PASS · 그림 에셋 37/37 PASS · 기능 39/39 PASS** (GitHub Pages 배포본 기준)
 - 비용: 서버·DB·API 없이 동작하는 **순수 정적 웹앱** (HTML/CSS/JavaScript + 브라우저 IndexedDB)
 
 ---
 
-## 1. Phase 1에서 되는 것
+## 1. 지금 되는 것
 
 | 영역 | 상태 |
 | --- | --- |
 | ⚙️ 관리자 · 공통 DB | **완전 동작** (어휘 CRUD, 그림 관리, 일괄 등록, 배경 관리, 백업·복원) |
-| ① 어휘 배움터 | Phase 2 안내 화면 + 현재 DB 요약 미리보기 |
+| ① 어휘 배움터 | **완전 동작** (Phase 2 · 기본 화면) — 검색·품사·범주·장소 탐색, 치료사 설정, 그림 카드, 확대 학습 모달 |
 | ② 장면 꾸미기 | Phase 3 안내 화면 + 등록된 배경 미리보기 |
 | ③ 생활 속 어휘 | Phase 4 안내 화면 + 주방 배경 미리보기 |
 | ④ 어휘 놀이 | Phase 5 안내 화면 + 예정 게임 목록 |
@@ -28,6 +28,23 @@ Phase 1 — 공통 어휘·그림 데이터베이스와 관리자 기능
 - 기본 배경 시드: **주방 (기본 배경)** / **주방 (빈 배경)** — 3:2 가로 비율, `assets/bg/`의 WebP 1536×1024
 - 어휘는 **고유 ID(`voc_...`)** 중심이라 이름이나 그림을 바꿔도 콘텐츠 연결이 끊기지 않습니다.
 - 시드 버전(`SEED_VERSION`)이 올라가면, 기기에 옛 시드가 남아 있어도 다음 실행 때 새 그림·배경으로 자동 갱신됩니다. 사용자가 직접 올린 그림과 추가한 어휘·배경은 그대로 둡니다.
+
+### ① 어휘 배움터 (Phase 2 · 앱을 열면 처음 보이는 화면)
+1. **탐색** — 품사 칩(전체·명사·동사·형용사·개념어·추상어), 의미 범주(품사에 맞춰 연동), 관련 장소, 어휘명 실시간 검색
+2. **치료사 중재 설정 바** (접고 펼치기, 상태는 기기에 저장)
+   - **어휘명 표시 ON/OFF** — OFF면 카드와 모달에서 단어 글자를 감추고, 모달에는 `👀 글자 잠깐 보기`만 남깁니다(이름대기 평가). 상태 그림 이름도 `그림 1·2`로 바뀌어 정답 글자가 새지 않습니다.
+   - **음성 ON/OFF + 속도** — `window.speechSynthesis` `ko-KR`, 느리게 0.75x / 보통 0.95x / 빠르게 1.15x. 음성을 못 쓰는 브라우저에서는 안내만 하고 화면은 그대로 동작합니다.
+   - **제시 개수** — 전체 / 1 / 2 / 4 / 6 / 8개, 개수를 정하면 `이전·다음` 페이지 이동이 생깁니다. 1개는 큰 집중 카드로 보여 줍니다.
+   - **순서** — 고정 순서(기본) / 🔀 무작위 섞기(다시 누르면 새 순서) / ↩︎ 고정 순서
+   - **⭐ 목표 어휘** — 카드의 별을 눌러 지정·해제, `목표 어휘만` 보기 전환, `목표 비우기`. 새로고침해도 유지됩니다.
+3. **그림 카드 → 확대 학습 모달**
+   - 카드를 누르면 음성 ON일 때 어휘 이름을 읽고 모달이 열립니다.
+   - 큰 그림 + `🔊 이름 듣기` + `💬 관련 문장 듣기`(단어별 자연스러운 예문 83개, 관리자에서 새로 등록한 어휘는 품사·범주에 맞춰 자동 생성)
+   - **상태별 그림 비교** — 사과(기본·씻은 사과·자른 사과), 냉장고(기본·열린 냉장고·닫힌 냉장고)를 썸네일로 전환하며 크게 비교
+   - **🔗 관련 어휘** — 관련 사물·동작·개념과 같은 범주의 어휘를 칩으로 보여 주고, 누르면 그 어휘의 모달로 바로 넘어갑니다.
+   - `⬅️ 이전 / 다음 ➡️`로 모달 안에서 연속 탐색(현재 위치 `3 / 83` 표시)
+4. **관리자와 같은 DB** — 관리자에서 어휘·그림을 고치고 `① 어휘 배움터`로 돌아오면 바로 반영됩니다.
+5. **반응형** — PC·아이패드·아이폰. 좁은 화면에서 처음 열면 치료사 설정 바가 접힌 채 카드가 먼저 보입니다.
 
 ### 관리자 기능
 1. **어휘 관리** — 검색(어휘명·발음·메모), 품사·의미 범주·장소·그림 유무 다중 필터, 등록·수정·삭제, 중복 어휘명 경고, 의미 범주 추가/정리
@@ -78,9 +95,12 @@ vocab-playground/
 │  ├─ batch.js           그림 일괄 등록 · 파일명 자동 매칭
 │  ├─ backgrounds.js     배경 관리
 │  ├─ backup.js          백업 내보내기/가져오기/초기화
-│  └─ app.js             시작점 · 화면 이동 · Phase 2~5 안내 화면
+│  ├─ learn.js           ① 어휘 배움터 — 탐색·치료사 설정·그림 카드·확대 모달·음성(TTS)·예문
+│  └─ app.js             시작점 · 화면 이동 · Phase 3~5 안내 화면
 ├─ tests/
 │  ├─ e2e_phase1.py      기능 E2E (Playwright, 39개 검사)
+│  ├─ e2e_phase2.py      어휘 배움터 E2E (Playwright, 71개 검사)
+│  ├─ e2e_vocab83.py     83어휘 반영 E2E (Playwright, 61개 검사)
 │  └─ e2e_seed_assets.py 그림 에셋 E2E (Playwright, 37개 검사)
 └─ (wip/ 는 개발 중 스크린샷·테스트 파일 · 배포 제외)
 ```
@@ -171,18 +191,30 @@ vocab-playground/
 ```bash
 cd projects/vocab-playground
 python3 tests/e2e_phase1.py
+python3 tests/e2e_phase2.py
 python3 tests/e2e_seed_assets.py
 ```
 
-2026-12-06 실행 결과: **기능 39/39 PASS · 그림 에셋 37/37 PASS** (Chromium headless · 로컬 빌드와 GitHub Pages 실서버 모두)
+2026-12-06 실행 결과: **어휘 배움터 71/71 PASS · 기능 39/39 PASS · 그림 에셋 37/37 PASS · 83어휘 61/61 PASS** (Chromium headless · 로컬 빌드와 GitHub Pages 실서버 모두)
 
 실서버를 대상으로 검사할 때:
 
 ```bash
 VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_phase1.py
+VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_phase2.py
 VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_seed_assets.py
 VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_vocab83.py
 ```
+
+어휘 배움터 검사 항목(`tests/e2e_phase2.py`)
+1. 기본 진입이 ① 어휘 배움터 · 그림 카드 83장
+2. 품사·의미 범주(품사 연동)·장소·검색 필터
+3. 어휘명 OFF(카드·모달 가림, `글자 잠깐 보기`), 음성 ON/OFF·속도별 TTS 호출
+4. 제시 개수 1·4·8·전체와 페이지 이동, 무작위 섞기·고정 순서
+5. 목표 어휘 ⭐ 지정·목표 어휘만 보기·새로고침 유지
+6. 모달 — 상태별 그림(사과·냉장고), 이름·문장 듣기, 관련 어휘 이동, 이전·다음 탐색
+7. 관리자에서 등록한 어휘가 배움터에 즉시 반영
+8. PC·아이패드·아이폰 가로 넘침 0, 모달 화면 안, 콘솔·네트워크 오류 0
 
 83어휘 반영 검사(교체 8 · 유지 11 · 추가 11 · 시드 2 기기 자동 갱신, 61항목)는 `tests/e2e_vocab83.py`가 따로 확인합니다.
 
@@ -203,18 +235,18 @@ VOCAB_BASE_URL=https://slp-nyong.github.io/vocab/ python3 tests/e2e_vocab83.py
 4. 배경 신규 등록 → JSON 내보내기 → 초기화 → 복원 후 어휘·배경·업로드 그림 복구
 5. PC(1280×800)·아이패드(820×1180)·아이폰(390×844) 가로 넘침 0, 모달 잘림 없음, JS 오류 0
 
-스크린샷: `wip/vocab_pc.png`, `wip/vocab_pad.png`, `wip/vocab_phone.png`, `wip/vocab_phone_editor.png`, `wip/state_fridge_editor.png`, `wip/state_apple_editor.png`, `wip/backgrounds_live.png`
+스크린샷: `wip/vocab_p2_pc_learn.png`(PC 배움터), `wip/vocab_p2_pc_modal_apple_states.png`(사과 상태 비교), `wip/vocab_p2_pad_learn.png`, `wip/vocab_p2_phone_learn.png`, `wip/vocab_p2_phone_focus_noname.png`, `wip/vocab_pc.png`, `wip/vocab_pad.png`, `wip/vocab_phone.png`, `wip/vocab_phone_editor.png`, `wip/state_fridge_editor.png`, `wip/state_apple_editor.png`, `wip/backgrounds_live.png`
 
 ---
 
 ## 8. 알려진 제한 · 다음 단계
 
 - **기기 간 실시간 연동 없음** — JSON 백업/복원으로 이동 (Phase 1 설계 범위)
-- **Phase 2~5 화면은 안내 화면** — DB 요약과 예정 기능만 보여 줍니다.
-- 음성(TTS)·수행 기록·활동지 출력·장면 조작은 아직 없습니다.
+- **Phase 3~5 화면은 안내 화면** — 장면 꾸미기·생활 속 어휘·어휘 놀이는 DB 요약과 예정 기능만 보여 줍니다.
+- 수행 기록·활동지 출력·장면 조작은 아직 없습니다. 음성은 브라우저 TTS라 기기·브라우저에 따라 목소리와 지원 여부가 다릅니다.
 - 그림 업로드 용량은 브라우저 저장공간에 따라 제한됩니다(백업 파일 크기 확인 권장).
 
-다음 단계(기획서 25번 순서): Phase 2 어휘 배움터 → Phase 3 장면 꾸미기 → Phase 4 생활 속 어휘 → Phase 5 어휘 놀이.
+다음 단계(기획서 25번 순서): ~~Phase 2 어휘 배움터~~ → Phase 3 장면 꾸미기 → Phase 4 생활 속 어휘 → Phase 5 어휘 놀이.
 
 ---
 

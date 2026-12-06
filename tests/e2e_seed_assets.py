@@ -103,6 +103,7 @@ def main():
         page.on("requestfailed", lambda r: bad_responses.append(f"failed {r.url} {r.failure}"))
 
         page.goto(base, wait_until="networkidle")
+        page.click('#nav .tab[data-view="admin"]')  # Phase 2부터 기본 탭은 ① 어휘 배움터
         page.wait_for_selector(".word-card")
         page.wait_for_timeout(1200)
 
@@ -278,6 +279,7 @@ def main():
         ctx2 = browser.new_context(viewport={"width": 1280, "height": 800})
         mig = ctx2.new_page()
         mig.goto(base, wait_until="networkidle")
+        mig.click('#nav .tab[data-view="admin"]')
         mig.wait_for_selector(".word-card")
         mig.wait_for_timeout(500)
         old_count = mig.evaluate("""async (svg) => {
@@ -294,6 +296,7 @@ def main():
           return all.length;
         }""", "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10' fill='red'/></svg>")
         mig.reload(wait_until="networkidle")
+        mig.click('#nav .tab[data-view="admin"]')
         mig.wait_for_selector(".word-card")
         mig.wait_for_timeout(1000)
         after = mig.evaluate("""async () => {
@@ -320,6 +323,7 @@ def main():
         shot.on("pageerror", lambda e: console_errors.append(f"pageerror(shot): {e}"))
         shot.on("console", lambda m: console_errors.append(f"console.{m.type}(shot): {m.text}") if m.type == "error" else None)
         shot.goto(base, wait_until="networkidle")
+        shot.click('#nav .tab[data-view="admin"]')
         shot.wait_for_selector(".word-card")
         shot.wait_for_timeout(1200)
 

@@ -1,13 +1,14 @@
 // 어휘 놀이터 · 앱 시작점
-// 저장소 초기화 → 화면 이동(탭) → 관리자(공통 DB) 연결 → Phase 2~4 안내 화면
+// 저장소 초기화 → 화면 이동(탭) → ① 어휘 배움터(Phase 2) · 관리자(공통 DB) · Phase 3~5 안내 화면
 
 import { $, $$, el, esc, toast } from './utils.js';
 import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js';
 import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js';
+import { mountLearn } from './learn.js';
 import { PHASES, APP_NAME, BRAND_NAME, CONTENTS } from './config.js';
 import { placeholderArt, backgroundDataUrl } from './art.js';
 
-let currentView = 'admin';
+let currentView = 'learn';
 
 function centerActiveTab() {
   const active = $('#nav .tab.active');
@@ -24,6 +25,12 @@ function setView(name) {
   centerActiveTab();
   if (name === 'admin') {
     refreshAdminCounts();
+    return;
+  }
+  if (name === 'learn') {
+    // 관리자에서 어휘·그림을 고치고 돌아오면 최신 DB로 다시 그린다.
+    mountLearn();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
   renderPhase(name);
@@ -154,7 +161,8 @@ function wireNav() {
 document.addEventListener('vocab:data-changed', () => {
   renderStats();
   refreshAdminCounts();
-  if (currentView !== 'admin') renderPhase(currentView);
+  if (currentView === 'learn') mountLearn();
+  else if (currentView !== 'admin') renderPhase(currentView);
 });
 
 async function boot() {
@@ -170,11 +178,11 @@ async function boot() {
   }
   renderStats();
   mountAdmin();
-  setView('admin');
+  setView('learn');
   // 첫 실행 안내
-  if (!localStorage.getItem('vocab-phase1-notice')) {
-    localStorage.setItem('vocab-phase1-notice', '1');
-    setTimeout(() => toast('Phase 1 · 공통 어휘 DB와 관리자 기능이 준비되었습니다', 'ok', 3600), 400);
+  if (!localStorage.getItem('vocab-phase2-notice')) {
+    localStorage.setItem('vocab-phase2-notice', '1');
+    setTimeout(() => toast('Phase 2 · ① 어휘 배움터가 열렸습니다 — 그림 카드를 눌러 보세요', 'ok', 3600), 400);
   }
 }
 

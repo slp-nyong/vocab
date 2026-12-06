@@ -193,6 +193,7 @@ def main():
         page.on("requestfailed", lambda r: bad_responses.append(f"failed {r.url} {r.failure}"))
 
         page.goto(base, wait_until="networkidle")
+        page.click('#nav .tab[data-view="admin"]')  # Phase 2부터 기본 탭은 ① 어휘 배움터
         page.wait_for_selector(".word-card")
         page.wait_for_timeout(1200)
 
@@ -370,6 +371,7 @@ def main():
         old_ctx = browser.new_context(viewport={"width": 1280, "height": 880})
         oldp = old_ctx.new_page()
         oldp.goto(base, wait_until="networkidle")
+        oldp.click('#nav .tab[data-view="admin"]')
         oldp.wait_for_selector(".word-card")
         oldp.wait_for_timeout(700)
         oldp.evaluate("""async (added) => {
@@ -410,6 +412,7 @@ def main():
         check("옛 기기 상태 재현 = 시드 2 · 72어휘 · 77그림",
               before_state == {"words": 72, "assets": 77, "v": 2}, str(before_state))
         oldp.reload(wait_until="networkidle")
+        oldp.click('#nav .tab[data-view="admin"]')
         oldp.wait_for_selector(".word-card")
         oldp.wait_for_timeout(1200)
         after_state = oldp.evaluate("""async () => {
@@ -452,6 +455,7 @@ def main():
         ph = phone.new_page()
         ph.on("pageerror", lambda e: console_errors.append(f"pageerror(phone): {e}"))
         ph.goto(base, wait_until="networkidle")
+        ph.click('#nav .tab[data-view="admin"]')
         ph.wait_for_selector(".word-card")
         ph.wait_for_timeout(900)
         overflow = ph.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")

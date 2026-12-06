@@ -111,6 +111,7 @@ def main():
         page.on("console", lambda m: console_errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
 
         page.goto(base, wait_until="networkidle")
+        page.click('#nav .tab[data-view="admin"]')  # Phase 2부터 기본 탭은 ① 어휘 배움터
         page.wait_for_selector(".word-card")
         page.wait_for_timeout(400)
 
@@ -143,7 +144,7 @@ def main():
         page.select_option(".filters select >> nth=3", "no")
         page.wait_for_timeout(300)
         check("그림 없음 필터 = 0개", page.locator(".word-card").count() == 0)
-        page.click("text=필터 초기화")
+        page.click("#view-admin >> text=필터 초기화")
         page.wait_for_timeout(300)
         check("필터 초기화 후 전체 복귀", page.locator(".word-card").count() == 83,
               f"cards={page.locator('.word-card').count()}")
@@ -177,6 +178,7 @@ def main():
         page.wait_for_timeout(900)
 
         page.reload(wait_until="networkidle")
+        page.click('#nav .tab[data-view="admin"]')
         page.wait_for_selector(".word-card")
         page.fill(".toolbar input[type=search]", "테스트낱말수정")
         page.wait_for_timeout(400)
@@ -317,6 +319,7 @@ def main():
         shot.on("pageerror", lambda e: console_errors.append(f"pageerror(shot): {e}"))
         shot.on("console", lambda m: console_errors.append(f"console.{m.type}(shot): {m.text}") if m.type == "error" else None)
         shot.goto(base, wait_until="networkidle")
+        shot.click('#nav .tab[data-view="admin"]')
         shot.wait_for_selector(".word-card")
         wait_toast_gone(shot)
         check("새 브라우저에서 초기 시드 83개 자동 생성", shot.locator(".word-card").count() == 83,
