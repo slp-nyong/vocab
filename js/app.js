@@ -4,7 +4,7 @@
 import { $, $$, el, esc, toast } from './utils.js';
 import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js';
 import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js';
-import { mountLearn } from './learn.js';
+import { mountLearn, stopSpeech } from './learn.js?v=5';
 import { PHASES, APP_NAME, BRAND_NAME, CONTENTS } from './config.js';
 import { placeholderArt, backgroundDataUrl } from './art.js';
 
@@ -20,6 +20,8 @@ function centerActiveTab() {
 
 function setView(name) {
   currentView = name;
+  // 다른 탭으로 옴기면 배움터의 이름·문장 음성이 계속 나지 않게 멈춘다.
+  if (name !== 'learn') stopSpeech();
   $$('#nav .tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === name));
   $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
   centerActiveTab();

@@ -6,11 +6,12 @@
 2) 품사·의미 범주(품사 연동)·장소·어휘 검색 필터
 3) 치료사 설정 바 — 어휘명 ON/OFF, 음성 ON/OFF·속도, 제시 개수(전체/1/2/4/6/8)+페이지 이동,
    무작위 섞기, 목표 어휘(⭐) 지정·목표 어휘만 보기, 새로고침 후 상태 유지
-4) 그림 카드 확대 모달 — 이름·문장 듣기(TTS 호출), 상태별 그림 비교(사과·냉장고),
-   관련 어휘 이동, 이전/다음 연속 탐색
+4) 그림 카드 확대 모달 — 이름·문장 듣기(자연 음성 MP3 재생 · 속도 반영), 상태별 그림 비교(사과·냉장고),
+   관련 어휘 이동, 이전/다음 연속 탐색, 닫을 때 스크롤·재생 정지
 5) 관리자에서 어휘를 고치고 배움터로 돌아오면 즉시 반영
 6) PC(1280×880)·아이패드(768×1024)·아이폰(390×844) 레이아웃 · 콘솔/네트워크 오류 0
 7) 실서버 스크린샷 5장
+8) 자연 음성 assets/audio/*.mp3 166개 200 OK · 브라우저 디코딩 · Audio 재생/속도 검증
 
 실행:
   python3 tests/e2e_phase2.py                                  # 로컬
@@ -64,6 +65,59 @@ window.speechSynthesis.cancel = () => {};
 window.speechSynthesis.speak = (u) => { window.__spoken.push({ text: u.text, rate: u.rate, lang: u.lang }); };
 """
 
+# <audio> 재생 호출(파일·속도)을 기록하는 스텁 — 헤드리스에는 소리 장치가 없다.
+AUDIO_STUB = """
+window.__audioLog = [];
+window.__lastAudio = null;
+window.__audioEls = new Set();
+const __mediaPlay = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function () {
+  window.__lastAudio = this;
+  window.__audioEls.add(this);
+  this.__playing = true;
+  window.__audioLog.push({ src: this.getAttribute('src') || '', rate: this.playbackRate, at: Date.now() });
+  return Promise.resolve();
+};
+const __mediaPause = HTMLMediaElement.prototype.pause;
+HTMLMediaElement.prototype.pause = function () { this.__playing = false; return __mediaPause.call(this); };
+"""
+MEDIA_STUB = SPEECH_STUB + AUDIO_STUB
+
+
+def audio_log(page):
+    return page.evaluate("window.__audioLog") or []
+
+
+def speech_log(page):
+    return page.evaluate("window.__vocabSpeech") or []
+
+
+def reset_logs(page):
+    page.evaluate("() => { window.__audioLog.length = 0; window.__spoken.length = 0; window.__vocabSpeech.length = 0; }")
+
+
+def check_audio_assets(base):
+    """배포된 js/learn.js의 음성 목록(83어휘 × 이름·예문)을 받아 실제 파일을 확인한다."""
+    import re
+    src = urllib.request.urlopen(base + "js/learn.js", timeout=30).read().decode("utf-8")
+    ids = sorted(set(re.findall(r"voc_seed_\d+_\d+", src)))
+    total = 0
+    bad = []
+    for wid in ids:
+        for prefix in ("w_", "s_"):
+            url = f"{base}assets/audio/{prefix}{wid}.mp3"
+            try:
+                with urllib.request.urlopen(url, timeout=30) as r:
+                    body = r.read()
+                total += len(body)
+                if r.status != 200 or len(body) < 2000 or "audio" not in (r.headers.get("Content-Type") or ""):
+                    bad.append(f"{r.status} {len(body)}B {url}")
+            except Exception as exc:  # noqa: BLE001
+                bad.append(f"{exc} {url}")
+    check("자연 음성 목록 = 시드 83어휘", len(ids) == 83, f"n={len(ids)}")
+    check("음성 파일 166개 모두 200 OK · audio/mpeg · 0바이트 없음", not bad, " | ".join(bad[:3]))
+    check("음성 총 용량 3MB 이하 (GitHub Pages 부담 없음)", 0 < total <= 3_000_000, f"{total / 1e6:.2f}MB")
+
 
 def card_words(page):
     return page.eval_on_selector_all(".learn-card", "els => els.map(e => e.dataset.word)")
@@ -110,6 +164,8 @@ def main():
     console_errors = []
     bad_responses = []
 
+    check_audio_assets(base)
+
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"]) if CHROME else p.chromium.launch(args=["--no-sandbox"])
         ctx = browser.new_context(viewport={"width": 1280, "height": 880})
@@ -118,7 +174,7 @@ def main():
         page.on("console", lambda m: console_errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
         page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         page.on("requestfailed", lambda r: bad_responses.append(f"failed {r.url} {r.failure}"))
-        page.add_init_script(SPEECH_STUB)
+        page.add_init_script(MEDIA_STUB)
 
         page.goto(base, wait_until="networkidle")
         page.wait_for_selector(".learn-card")
@@ -296,13 +352,28 @@ def main():
         # ---------------------------------------------------------------
         page.fill(".learn-controls input[type=search]", "사과")
         page.wait_for_timeout(400)
+        reset_logs(page)
         page.locator(".learn-card").first.click()
         page.wait_for_selector(".modal")
         page.wait_for_timeout(600)
-        spoken = page.evaluate("window.__spoken")
-        check("카드 클릭 → 어휘 이름 TTS('사과', ko-KR)",
-              any(s["text"] == "사과" and s["lang"] == "ko-KR" for s in spoken)
-              and abs(spoken[-1]["rate"] - 0.95) < 0.01, str(spoken[-2:]))
+        scroll_before = page.evaluate("window.scrollY")
+        played = audio_log(page)
+        speech = speech_log(page)
+        check("카드 클릭 → 사과 이름 음성 파일 재생(w_voc_seed_73328_31.mp3 · 0.95x)",
+              bool(played) and played[-1]["src"].endswith("w_voc_seed_73328_31.mp3")
+              and abs(played[-1]["rate"] - 0.95) < 0.01, str(played[-2:]))
+        check("카드 클릭 → 재생 기록 '사과'가 자연 음성(audio)으로",
+              bool(speech) and speech[-1]["text"] == "사과" and speech[-1]["via"] == "audio"
+              and speech[-1]["url"].endswith("w_voc_seed_73328_31.mp3"), str(speech[-1:]))
+        decoded = page.evaluate("""async () => {
+          const res = await fetch('assets/audio/w_voc_seed_73328_31.mp3');
+          const buf = await res.arrayBuffer();
+          const ac = new (window.AudioContext || window.webkitAudioContext)();
+          const audio = await ac.decodeAudioData(buf);
+          return { duration: audio.duration, rate: audio.sampleRate, size: buf.byteLength };
+        }""")
+        check("음성 파일이 브라우저에서 실제로 디코딩됨 (사과 ≈ 0.9초)",
+              decoded and 0.3 < decoded["duration"] < 1.6, str(decoded))
         check("모달 큰 그림 표시", page.eval_on_selector(".learn-modal-img", "i => i.naturalWidth > 0"))
         chips = " | ".join(page.locator(".learn-state-chip").all_inner_texts())
         check("사과 상태 칩 = 기본·씻은 사과·자른 사과", chips.replace(" ", "") == "기본|씻은사과|자른사과", chips)
@@ -321,15 +392,27 @@ def main():
         check("'기본' 그림으로 복귀", page.get_attribute(".learn-modal-img", "src") == base_src)
 
         check("모달 문장은 처음엔 숨김", not page.locator(".learn-sentence").is_visible())
+        reset_logs(page)
         page.click(".learn-say-sentence")
         page.wait_for_timeout(300)
         sentence = page.inner_text(".learn-sentence")
-        spoken = page.evaluate("window.__spoken")
         check("'관련 문장 듣기' → 문장 표시", sentence == "사과를 씻어서 깨물어요.", sentence)
-        check("'관련 문장 듣기' → 문장 TTS", any(s["text"] == sentence for s in spoken), str(spoken[-1:]))
+        played = audio_log(page)
+        check("'관련 문장 듣기' → 예문 음성 파일 재생(s_voc_seed_73328_31.mp3)",
+              bool(played) and played[-1]["src"].endswith("s_voc_seed_73328_31.mp3"), str(played[-1:]))
+        check("'관련 문장 듣기' → 재생 기록이 예문 문장과 같음",
+              bool(speech_log(page)) and speech_log(page)[-1]["text"] == sentence, str(speech_log(page)[-1:]))
+        reset_logs(page)
         page.click(".learn-say-word")
         page.wait_for_timeout(200)
-        check("'이름 듣기' 버튼 TTS", page.evaluate("window.__spoken")[-1]["text"] == "사과")
+        check("'이름 듣기' 버튼 → 이름 음성 재생 + '사과' 기록",
+              bool(audio_log(page)) and audio_log(page)[-1]["src"].endswith("w_voc_seed_73328_31.mp3")
+              and speech_log(page)[-1]["text"] == "사과", str(speech_log(page)[-1:]))
+        page.click(".learn-say-word")
+        page.wait_for_timeout(250)
+        check("연속 클릭 — 이전 재생을 멈추고 같은 Audio로 다시 재생(겹침 없음)",
+              len(audio_log(page)) == 2 and audio_log(page)[-1]["src"] == audio_log(page)[0]["src"]
+              and page.evaluate("() => window.__audioEls.size") == 1)
 
         related = page.locator(".learn-related-chip").all_inner_texts()
         check("관련 어휘 칩 노출(접시·칼·도마·씻다·자르다·먹다 포함)",
@@ -339,8 +422,15 @@ def main():
         check("관련 어휘 클릭 → 모달이 '먹다'로 전환", page.inner_text(".learn-modal-name") == "먹다",
               page.inner_text(".learn-modal-name"))
         check("전환 시 상태 칩 초기화(먹다 = 상태 없음)", page.locator(".learn-state-chip").count() == 0)
+        check("다른 어휘로 이동하면 그 이름 음성이 난다",
+              bool(speech_log(page)) and speech_log(page)[-1]["text"] == "먹다"
+              and speech_log(page)[-1]["url"].endswith("w_voc_seed_23659_51.mp3"), str(speech_log(page)[-1:]))
         page.keyboard.press("Escape")
-        page.wait_for_timeout(350)
+        page.wait_for_timeout(400)
+        check("모달 닫으면 body.modal-open 해제", page.evaluate("() => !document.body.classList.contains('modal-open')"))
+        check("모달 닫으면 스크롤 위치 유지", abs(page.evaluate("window.scrollY") - scroll_before) <= 2,
+              f"{page.evaluate('window.scrollY')} (before {scroll_before})")
+        check("모달 닫으면 재생 중이던 음성 정지", page.evaluate("() => !!window.__lastAudio && window.__lastAudio.__playing === false"))
 
         page.fill(".learn-controls input[type=search]", "")
         page.wait_for_timeout(350)
@@ -385,26 +475,27 @@ def main():
         # ---------------------------------------------------------------
         page.click(".learn-toggle-tts")
         page.wait_for_timeout(250)
-        page.evaluate("window.__spoken = []")
+        reset_logs(page)
         page.locator(".learn-card").first.click()
         page.wait_for_selector(".modal")
         page.wait_for_timeout(500)
-        check("음성 OFF — 카드 클릭 시 자동 재생 없음", page.evaluate("window.__spoken") == [],
-              str(page.evaluate("window.__spoken")))
+        check("음성 OFF — 카드 클릭 시 자동 재생 없음",
+              audio_log(page) == [] and speech_log(page) == [],
+              str(speech_log(page)[-2:]))
         page.click(".learn-say-word")
         page.wait_for_timeout(200)
-        check("음성 OFF 여도 '이름 듣기' 버튼은 동작", len(page.evaluate("window.__spoken")) == 1)
+        check("음성 OFF 여도 '이름 듣기' 버튼은 동작", len(audio_log(page)) == 1)
         page.keyboard.press("Escape")
         page.wait_for_timeout(350)
         page.click(".learn-toggle-tts")
         page.wait_for_timeout(250)
         page.select_option(".learn-rate", "0.75")
         page.wait_for_timeout(250)
-        page.evaluate("window.__spoken = []")
+        reset_logs(page)
         page.locator(".learn-card").first.click()
         page.wait_for_selector(".modal")
         page.wait_for_timeout(500)
-        rate = page.evaluate("window.__spoken[0] && window.__spoken[0].rate")
+        rate = page.evaluate("window.__audioLog[0] && window.__audioLog[0].rate")
         check("음성 속도 '느리게 0.75x' 반영", rate is not None and abs(rate - 0.75) < 0.01, str(rate))
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
@@ -443,6 +534,17 @@ def main():
         page.wait_for_timeout(400)
         check("관리자에서 등록한 어휘가 배움터에 즉시 보임",
               page.locator(".learn-card").count() == 1 and card_words(page) == ["배움터테스트"])
+        reset_logs(page)
+        page.locator(".learn-card").first.click()
+        page.wait_for_selector(".modal")
+        page.wait_for_timeout(500)
+        check("음성 파일이 없는 새 어휘는 브라우저 TTS로 대신 읽음",
+              bool(speech_log(page)) and speech_log(page)[-1]["via"] == "tts"
+              and speech_log(page)[-1]["text"] == "배움터테스트"
+              and not any("assets/audio" in a["src"] for a in audio_log(page)),
+              str(speech_log(page)[-1:]))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(350)
         page.screenshot(path=str(WIP / "vocab_p2_pc_admin_sync.png"))
         open_admin(page)
         page.fill(".toolbar input[type=search]", "배움터테스트")
@@ -493,7 +595,7 @@ def main():
         pad = browser.new_context(viewport={"width": 768, "height": 1024}, is_mobile=True, has_touch=True)
         pp = pad.new_page()
         pp.on("pageerror", lambda e: console_errors.append(f"pageerror(pad): {e}"))
-        pp.add_init_script(SPEECH_STUB)
+        pp.add_init_script(MEDIA_STUB)
         pp.goto(base, wait_until="networkidle")
         pp.wait_for_selector(".learn-card")
         pp.wait_for_timeout(1000)
@@ -516,7 +618,7 @@ def main():
         phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         ph = phone.new_page()
         ph.on("pageerror", lambda e: console_errors.append(f"pageerror(phone): {e}"))
-        ph.add_init_script(SPEECH_STUB)
+        ph.add_init_script(MEDIA_STUB)
         ph.goto(base, wait_until="networkidle")
         ph.wait_for_selector(".learn-card")
         ph.wait_for_timeout(1000)

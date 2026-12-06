@@ -113,10 +113,43 @@ function saveGoals() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 음성 (TTS) — window.speechSynthesis · ko-KR · 미지원 환경 폴백        */
+/* 음성 — 시드 83어휘는 자연 음성 MP3, 그 밖의 어휘는 브라우저 TTS         */
 /* ------------------------------------------------------------------ */
 
+const AUDIO_BASE = 'assets/audio/';
+
+// 시드 83어휘의 자연 음성 파일 (edge-tts ko-KR-SunHiNeural · 이름 83 + 예문 83 = 166개).
+// 파일 이름은 시드 어휘 id를 쓰고, 찾을 때는 어휘명으로 연결한다.
+// (js/seed.js SEED_TABLE 순서, 예문은 아래 EXAMPLES)
+const AUDIO_WORDS = {
+  '냉장고': 'voc_seed_20612_1', '가스레인지': 'voc_seed_11884_2', '인덕션': 'voc_seed_45179_3', '전자레인지': 'voc_seed_41156_4',
+  '밥솥': 'voc_seed_42688_5', '식탁': 'voc_seed_99876_6', '의자': 'voc_seed_33080_7', '싱크대': 'voc_seed_58565_8',
+  '숟가락': 'voc_seed_68860_9', '젓가락': 'voc_seed_33424_10', '포크': 'voc_seed_35168_11', '컵': 'voc_seed_52981_12',
+  '접시': 'voc_seed_37611_13', '그릇': 'voc_seed_28111_14', '냄비': 'voc_seed_51520_15', '프라이팬': 'voc_seed_39824_16',
+  '국자': 'voc_seed_27395_17', '칼': 'voc_seed_52860_18', '도마': 'voc_seed_74180_19', '뒤집개': 'voc_seed_86159_20',
+  '밥': 'voc_seed_48165_21', '빵': 'voc_seed_48757_22', '계란': 'voc_seed_18044_23', '김밥': 'voc_seed_31013_24',
+  '국': 'voc_seed_44397_25', '김치': 'voc_seed_35672_26', '고기': 'voc_seed_16528_27', '물': 'voc_seed_47932_28',
+  '우유': 'voc_seed_27760_29', '주스': 'voc_seed_44840_30', '사과': 'voc_seed_73328_31', '바나나': 'voc_seed_16884_32',
+  '포도': 'voc_seed_27832_33', '딸기': 'voc_seed_82744_34', '귤': 'voc_seed_44516_35', '수박': 'voc_seed_88477_36',
+  '당근': 'voc_seed_64867_37', '양파': 'voc_seed_21915_38', '감자': 'voc_seed_16576_39', '오이': 'voc_seed_23504_40',
+  '수세미': 'voc_seed_31672_41', '행주': 'voc_seed_46067_42', '주방세제': 'voc_seed_81553_43', '엄마': 'voc_seed_17028_44',
+  '아빠': 'voc_seed_14236_45', '남자아이': 'voc_seed_80312_46', '여자아이': 'voc_seed_62516_47', '할아버지': 'voc_seed_81792_48',
+  '할머니': 'voc_seed_17264_49', '아기': 'voc_seed_10092_50', '먹다': 'voc_seed_23659_51', '마시다': 'voc_seed_97360_52',
+  '씻다': 'voc_seed_11017_53', '자르다': 'voc_seed_13120_54', '요리하다': 'voc_seed_72420_55', '닦다': 'voc_seed_65534_56',
+  '설거지하다': 'voc_seed_38848_57', '열다': 'voc_seed_16752_58', '닫다': 'voc_seed_65689_59', '넣다': 'voc_seed_51553_60',
+  '꺼내다': 'voc_seed_35564_61', '놓다': 'voc_seed_55025_62', '굽다': 'voc_seed_22599_63', '끓이다': 'voc_seed_07235_64',
+  '크다': 'voc_seed_99832_65', '작다': 'voc_seed_29555_66', '깨끗하다': 'voc_seed_29883_67', '더럽다': 'voc_seed_23515_68',
+  '위': 'voc_seed_50948_69', '아래': 'voc_seed_12500_70', '안': 'voc_seed_50504_71', '밖': 'voc_seed_48150_72',
+  '물병': 'voc_seed_34229_73', '주전자': 'voc_seed_83784_74', '가위': 'voc_seed_15940_75', '쓰레기통': 'voc_seed_53725_76',
+  '키친타월': 'voc_seed_72140_77', '앞치마': 'voc_seed_40590_78', '따르다': 'voc_seed_92576_79', '까다': 'voc_seed_29016_80',
+  '앉다': 'voc_seed_11451_81', '섞다': 'voc_seed_78374_82', '젓다': 'voc_seed_33585_83',
+};
+
+const AUDIO_IDS = new Set(Object.values(AUDIO_WORDS));
+
 let speechWarned = false;
+
+/* 브라우저 TTS 폴백 (관리자에서 새로 등록한 어휘·문장) ------------------ */
 
 function ttsSupported() {
   return typeof window !== 'undefined'
@@ -124,21 +157,59 @@ function ttsSupported() {
     && typeof window.SpeechSynthesisUtterance === 'function';
 }
 
+// 기기에 깔린 한국어 음성 중 듣기 편한 것을 고른다 (Sora·Yuna·Google 우선).
+const NATURAL_VOICE_HINTS = [/sora/i, /yuna/i, /google/i, /heami/i, /kyuri/i, /yuri/i];
+
 function koreanVoice() {
   if (!ttsSupported()) return null;
   try {
     const voices = window.speechSynthesis.getVoices?.() || [];
-    return voices.find((v) => /^ko[-_]KR/i.test(v.lang))
-      || voices.find((v) => /^ko/i.test(v.lang))
-      || null;
+    const korean = voices.filter((v) => /^ko/i.test(v.lang));
+    for (const hint of NATURAL_VOICE_HINTS) {
+      const found = korean.find((v) => hint.test(v.name || ''));
+      if (found) return found;
+    }
+    return korean.find((v) => /^ko[-_]KR/i.test(v.lang)) || korean[0] || null;
   } catch {
     return null;
   }
 }
 
-function speak(text, rate) {
-  const line = String(text || '').trim();
-  if (!line) return false;
+/* 재생기 — iOS Safari에서도 소리가 나도록 Audio 한 개를 돌려 쓴다 -------- */
+
+let audioPlayer = null;
+let speechToken = 0;          // 이전 요청의 지연 폴백이 새 재생을 끊지 않게 하는 세대 번호
+const speechLog = [];         // 검증·디버그용 재생 기록 (최근 30개)
+if (typeof window !== 'undefined') window.__vocabSpeech = speechLog;
+
+function logSpeech(entry) {
+  speechLog.push({ at: Date.now(), ...entry });
+  if (speechLog.length > 30) speechLog.shift();
+}
+
+function audioPlayerEl() {
+  if (!audioPlayer) {
+    audioPlayer = new Audio();
+    audioPlayer.preload = 'auto';
+  }
+  return audioPlayer;
+}
+
+// 지금 나는 소리를 모두 멈춘다 — 연속 클릭·모달 이동·닫기에서 겹치지 않게 한다.
+export function stopSpeech() {
+  speechToken += 1;
+  try {
+    if (audioPlayer) {
+      audioPlayer.pause();
+      audioPlayer.currentTime = 0;
+    }
+  } catch { /* 아직 재생 전이면 넘어간다 */ }
+  try {
+    if (ttsSupported()) window.speechSynthesis.cancel();
+  } catch { /* 무시 */ }
+}
+
+function speakWithSynth(line, rate) {
   if (!ttsSupported()) {
     if (!speechWarned) {
       speechWarned = true;
@@ -153,14 +224,72 @@ function speak(text, rate) {
     utterance.lang = 'ko-KR';
     const voice = koreanVoice();
     if (voice) utterance.voice = voice;
-    utterance.rate = Number(rate ?? state.settings.rate) || DEFAULT_SETTINGS.rate;
+    utterance.rate = rate;
     utterance.pitch = 1;
     synth.speak(utterance);
+    logSpeech({ via: 'tts', text: line, rate });
     return true;
   } catch (err) {
     console.warn('음성 재생 실패', err);
     return false;
   }
+}
+
+// 어휘 id(또는 어휘명)로 음성 파일 주소를 찾는다. 없으면 null → TTS 폴백.
+function audioSource(text, kind, wordId) {
+  let id = null;
+  if (wordId && AUDIO_IDS.has(wordId)) {
+    id = wordId;
+  } else {
+    const key = String(text || '').trim();
+    if (Object.prototype.hasOwnProperty.call(AUDIO_WORDS, key)) id = AUDIO_WORDS[key];
+  }
+  if (!id) return null;
+  return `${AUDIO_BASE}${kind === 'sentence' ? 's' : 'w'}_${id}.mp3`;
+}
+
+function playAudioFile(url, line, rate) {
+  stopSpeech();                 // 이전 소리 정지 (여기서 세대 번호가 하나 올라간다)
+  const token = speechToken;
+  const audio = audioPlayerEl();
+  audio.onerror = () => {
+    // 파일이 없거나 깨졌으면 브라우저 음성으로 대신 읽어 준다.
+    if (token === speechToken) speakWithSynth(line, rate);
+  };
+  try {
+    audio.pause();
+    audio.src = url;
+    audio.currentTime = 0;
+    audio.playbackRate = rate;        // 치료사 설정 속도(0.75 / 0.95 / 1.15)
+    audio.defaultPlaybackRate = rate;
+    if ('preservesPitch' in audio) audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    const played = audio.play();
+    if (played && typeof played.catch === 'function') {
+      played.catch((err) => {
+        // 자동 재생 차단·디코딩 실패 등 — 이 요청이 아직 최신일 때만 폴백한다.
+        if (token === speechToken) {
+          console.warn('음성 파일 재생 실패, 브라우저 음성으로 대체', err);
+          speakWithSynth(line, rate);
+        }
+      });
+    }
+    logSpeech({ via: 'audio', text: line, rate, url });
+    return true;
+  } catch (err) {
+    console.warn('음성 파일 재생 실패', err);
+    return speakWithSynth(line, rate);
+  }
+}
+
+// kind: 'word'(이름) | 'sentence'(예문) — 시드 어휘는 자연 음성, 그 밖은 브라우저 TTS
+function speak(text, kind = 'word', wordId = null) {
+  const line = String(text || '').trim();
+  if (!line) return false;
+  const rate = Number(state.settings.rate) || DEFAULT_SETTINGS.rate;
+  const url = audioSource(line, kind, wordId);
+  if (url) return playAudioFile(url, line, rate);
+  return speakWithSynth(line, rate);
 }
 
 // 일부 브라우저는 음성 목록을 늦게 채운다 — 준비되면 다시 읽어 둔다.
@@ -776,7 +905,7 @@ function learnCard(word) {
   const open = () => {
     if (state.opening) return;
     if (s.tts) {
-      speak(word.word);
+      speak(word.word, 'word', word.id);
       state.opening = true;
       setTimeout(() => {
         state.opening = false;
@@ -852,7 +981,7 @@ function openWord(wordId) {
     body,
     footer: foot,
     size: 'lg',
-    onClose: () => { state.modal = null; },
+    onClose: () => { state.modal = null; stopSpeech(); },
   });
   state.modal.api = api;
   renderModal();
@@ -871,7 +1000,7 @@ function showInModal(wordId) {
   m.peek = false;
   renderModal();
   const word = currentModalWord();
-  if (word && state.settings.tts) speak(word.word);
+  if (word && state.settings.tts) speak(word.word, 'word', word.id);
 }
 
 function currentModalWord() {
@@ -921,7 +1050,7 @@ function renderModal() {
       el('div', { class: 'learn-actions' }, [
         el('button', {
           class: 'btn primary learn-say-word', type: 'button',
-          onclick: () => { speak(word.word); },
+          onclick: () => { speak(word.word, 'word', word.id); },
         }, ['🔊 이름 듣기']),
         el('button', {
           class: 'btn ghost learn-say-sentence', type: 'button',
@@ -929,7 +1058,7 @@ function renderModal() {
             const sentence = exampleSentence(word);
             if (sentence) {
               m.body.querySelector('.learn-sentence')?.classList.remove('is-hidden');
-              speak(sentence);
+              speak(sentence, 'sentence', word.id);
             }
           },
         }, ['💬 관련 문장 듣기']),
@@ -996,7 +1125,8 @@ function stateChip(word, st, currentState, m) {
 
 // 다른 탭으로 나갔다 와도 모달이 남아 있지 않게 한다.
 export function closeLearnModal() {
+  stopSpeech();
   state.modal?.api?.close();
 }
 
-export const __learnDebug = { state, exampleSentence, relatedWords };
+export const __learnDebug = { state, exampleSentence, relatedWords, stopSpeech, speechLog };
