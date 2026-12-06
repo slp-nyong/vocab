@@ -459,8 +459,8 @@ def main():
         ph.wait_for_timeout(2600)  # 안내 토스트가 사라진 뒤
         ph.fill(".toolbar input[type=search]", "물병")
         ph.wait_for_timeout(600)
-        ph.locator(".word-card").first.scroll_into_view_if_needed()
-        ph.wait_for_timeout(300)
+        ph.evaluate("() => document.querySelector('.word-card')?.scrollIntoView({ block: 'center' })")
+        ph.wait_for_timeout(400)
         ph.screenshot(path=str(WIP / "vocab83_phone_bottle.png"))
         ph.fill(".toolbar input[type=search]", "쓰레기통")
         ph.wait_for_timeout(600)
