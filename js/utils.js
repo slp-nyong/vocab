@@ -100,9 +100,10 @@ export function openModal({ title, subtitle = '', body, footer, size = 'md', onC
       return;
     }
     overlay.classList.add('closing');
+    modalStack = modalStack.filter((m) => m.overlay !== overlay);
+    if (!modalStack.length) document.body.classList.remove('modal-open');
     setTimeout(() => {
       overlay.remove();
-      modalStack = modalStack.filter((m) => m.overlay !== overlay);
       if (onClose) onClose();
     }, 160);
   }
@@ -131,10 +132,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  const root = $('#modal-root') || document.body;
   const observer = new MutationObserver(() => {
     if (!document.querySelector('.modal-overlay')) document.body.classList.remove('modal-open');
   });
-  observer.observe(document.body, { childList: true });
+  observer.observe(root, { childList: true });
 });
 
 // 확인 창 (Promise<boolean>)
