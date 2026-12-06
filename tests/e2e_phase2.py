@@ -535,9 +535,11 @@ def main():
         expand_bar(ph)
         ph.click(".learn-toggle-name")
         ph.click('.learn-count[data-count="1"]')
-        ph.wait_for_timeout(500)
-        ph.evaluate("() => document.querySelector('.learn-grid').scrollIntoView({ block: 'center' })")
         ph.wait_for_timeout(400)
+        ph.click(".learn-bar-head")  # 설정을 마친 뒤 바를 접으면 카드가 바로 보인다
+        ph.wait_for_timeout(2400)
+        ph.evaluate("() => { const g = document.querySelector('.learn-grid'); window.scrollTo(0, g.getBoundingClientRect().top + window.scrollY - 92); }")
+        ph.wait_for_timeout(500)
         check("폰 이름가림 1개 집중 모드",
               ph.locator(".learn-card").count() == 1 and ph.locator(".learn-card .learn-name").count() == 0)
         ph.screenshot(path=str(WIP / "vocab_p2_phone_focus_noname.png"))

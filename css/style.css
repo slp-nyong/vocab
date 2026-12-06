@@ -1413,7 +1413,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   place-items: center;
   overflow: hidden;
 }
-.learn-stage img { width: 90%; height: 90%; object-fit: contain; }
+.learn-stage img { max-width: 92%; max-height: 92%; width: auto; height: auto; object-fit: contain; }
 .learn-stage-tag {
   position: absolute;
   left: 12px;
@@ -1484,8 +1484,8 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 @media (max-width: 1080px) {
   .learn-modal { grid-template-columns: minmax(0, 1fr); }
-  .learn-stage { max-height: 46vh; aspect-ratio: 4 / 3; }
-  .learn-stage img { width: 84%; height: 84%; }
+  .learn-stage { aspect-ratio: auto; height: min(48vh, 460px); }
+  .learn-stage img { max-width: 100%; max-height: min(44vh, 430px); }
 }
 
 @media (max-width: 1080px) {
@@ -1497,7 +1497,8 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .learn-pos-row { width: 100%; justify-content: space-between; }
   .learn-pos { padding: 7px 10px; font-size: 13px; flex: 0 1 auto; text-align: center; }
   .learn-bar-hint { display: none; }
-  .learn-stage { max-height: 38vh; }
+  .learn-stage { height: min(44vh, 420px); }
+  .learn-stage img { max-height: min(41vh, 390px); }
   .learn-modal-name { font-size: 22px; }
   .learn-modal-foot .btn { flex: 1; }
   .learn-modal-nav { flex: 1 1 100%; justify-content: space-between; }
