@@ -159,12 +159,15 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=7 을 불러옴", "js/app.js?v=7" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=8 을 불러옴", "js/app.js?v=8" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=6" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=6) 없음", not stale, str(stale))
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=7" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=7) 없음", not stale, str(stale))
+    check("의자 그림 투명화로 SEED_VERSION·ART_VERSION = 5",
+          "export const SEED_VERSION = 5" in js_sources["seed"] and "export const ART_VERSION = 5" in js_sources["seed"],
+          [ln for ln in js_sources["seed"].splitlines() if "VERSION = " in ln])
 
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"]) if CHROME else p.chromium.launch(args=["--no-sandbox"])
@@ -179,6 +182,24 @@ def main():
         page.goto(base, wait_until="networkidle")
         page.wait_for_selector(".learn-card")
         page.wait_for_timeout(800)
+
+        # ---------------------------------------------------------------
+        # 0. 의자 그림 투명화 — 등받이·시트 사이 흰 사각형
+        # ---------------------------------------------------------------
+        chair = page.evaluate("""async () => {
+          const img = new Image();
+          img.src = 'assets/art/front_chair.webp?v=5';
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+          const alphaAt = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+          return { gap: alphaAt(300, 230), back: alphaAt(300, 150), seat: alphaAt(300, 300),
+                   rail: alphaAt(218, 230), w: img.naturalWidth, h: img.naturalHeight };
+        }""")
+        check("의자 그림 — 등받이·시트 사이 투명 (α=0), 등받이·시트·기둥은 그대로",
+              chair["gap"] == 0 and chair["back"] > 240 and chair["seat"] > 240 and chair["rail"] > 240
+              and chair["w"] == 600 and chair["h"] == 600, str(chair))
 
         # ---------------------------------------------------------------
         # 1. 진입 · 배경 · 팔레트
@@ -277,7 +298,7 @@ def main():
         page.locator(".scene-obj").first.click()
         page.wait_for_timeout(250)
         check("사물 선택 표시 + 조작 핸들", page.locator(".scene-obj.selected").count() == 1
-              and page.locator(".scene-obj.selected .scene-handle").count() == 2)
+              and page.locator(".scene-obj.selected .scene-handle").count() == 4)
 
         before = obj_style(page, 0)
         box = page.locator(".scene-obj").first.bounding_box()
@@ -314,6 +335,99 @@ def main():
         page.locator(".scene-stage").click(position={"x": 620, "y": 40})
         page.wait_for_timeout(300)
         check("빈 곳을 누르면 선택 해제", page.locator(".scene-obj.selected").count() == 0)
+
+        # ---------------------------------------------------------------
+        # 4-b. 그림에 맞춘 선택 테두리 · 모서리 드래그 리사이즈 · 바로 삭제(×)
+        # ---------------------------------------------------------------
+        page.locator(".scene-obj").first.click()
+        page.wait_for_timeout(450)
+        info = page.evaluate("""() => {
+          const o = document.querySelector('.scene-obj.selected');
+          if (!o) return null;
+          const f = o.querySelector('.scene-obj-frame');
+          const a = o.getBoundingClientRect();
+          const c = f.getBoundingClientRect();
+          const corners = [...o.querySelectorAll('.scene-handle')]
+            .map((h) => (h.className.match(/scene-handle-([a-z]{2})/) || [])[1]).sort().join(',');
+          const del = o.querySelector('.scene-obj-del');
+          const rect = (el) => { const r = el.getBoundingClientRect(); return { x0: r.x, x1: r.x + r.width, y0: r.y, y1: r.y + r.height }; };
+          const overlap = del ? [...o.querySelectorAll('.scene-handle')].some((h) => {
+            const p = rect(h); const q = rect(del);
+            return !(p.x1 < q.x0 || q.x1 < p.x0 || p.y1 < q.y0 || q.y1 < p.y0);
+          }) : false;
+          return { rw: c.width / a.width, rh: c.height / a.height, box: [a.width, a.height],
+                   frame: [c.width, c.height], corners, del: !!del, overlap,
+                   delLabel: del ? del.getAttribute('aria-label') : '' };
+        }""")
+        bbox = page.evaluate("""async () => {
+          const img = document.querySelector('.scene-obj.selected img');
+          await img.decode().catch(() => {});
+          const S = 256;
+          const c = document.createElement('canvas'); c.width = S; c.height = S;
+          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, S, S);
+          const d = ctx.getImageData(0, 0, S, S).data;
+          let minX = S; let minY = S; let maxX = -1; let maxY = -1;
+          for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) {
+            if (d[(y * S + x) * 4 + 3] > 10) {
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+          return { w: (maxX - minX + 1) / S, h: (maxY - minY + 1) / S };
+        }""")
+        check("선택 점선·집기 영역이 그림 잉크 영역에 딱 맞음 (투명 여백 제외)",
+              info and 0.3 <= info["rw"] <= 0.95
+              and abs(info["rw"] - bbox["w"]) < 0.03 and abs(info["rh"] - bbox["h"]) < 0.03,
+              f"frame {info['rw']:.3f}×{info['rh']:.3f} vs bbox {bbox['w']:.3f}×{bbox['h']:.3f}")
+        check("모서리 리사이즈 핸들 4개 (nw·ne·sw·se)", info["corners"] == "ne,nw,se,sw", info["corners"])
+        check("그림 위 × 삭제 버튼 — 핸들과 겹치지 않음", info["del"] and not info["overlap"], str(info))
+
+        before_w = obj_style(page, 0)["width"]
+        hb = page.locator(".scene-obj.selected .scene-handle-se").bounding_box()
+        page.mouse.move(hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(hb["x"] + hb["width"] / 2 + 55, hb["y"] + hb["height"] / 2 + 40, steps=10)
+        page.mouse.up()
+        page.wait_for_timeout(400)
+        after_w = obj_style(page, 0)["width"]
+        check("모서리 핸들 드래그로 크기 연속 조절", after_w > before_w * 1.12, f"{before_w:.1f}%→{after_w:.1f}%")
+        check("크기 조절 중 조작 바 수치도 갱신", f"크기 {round(after_w)}%" in page.inner_text(".scene-obj-label"),
+              page.inner_text(".scene-obj-label"))
+        page.click(".scene-undo")
+        page.wait_for_timeout(400)
+        undo_w = obj_style(page, 0)["width"]
+        check("리사이즈를 실행 취소하면 크기 복구", abs(undo_w - before_w) < 0.3, f"{after_w:.1f}→{undo_w:.1f}%")
+
+        page.locator(".scene-obj.selected").click()
+        page.wait_for_timeout(300)
+        touch_resize = page.evaluate("""() => {
+          const stage = document.querySelector('.scene-stage');
+          const o = document.querySelector('.scene-obj.selected');
+          const h = o.querySelector('.scene-handle-se');
+          const uid = o.dataset.uid;
+          const before = parseFloat(o.style.width);
+          const r = h.getBoundingClientRect();
+          const opt = (x, y) => ({ bubbles: true, cancelable: true, pointerId: 31, pointerType: 'touch',
+            isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1 });
+          h.dispatchEvent(new PointerEvent('pointerdown', opt(r.x + r.width / 2, r.y + r.height / 2)));
+          stage.dispatchEvent(new PointerEvent('pointermove', opt(r.x + r.width / 2 + 42, r.y + r.height / 2 + 32)));
+          stage.dispatchEvent(new PointerEvent('pointerup', opt(r.x + r.width / 2 + 42, r.y + r.height / 2 + 32)));
+          const now = document.querySelector(`.scene-obj[data-uid="${uid}"]`);
+          return { before, after: now ? parseFloat(now.style.width) : null };
+        }""")
+        check("터치 포인터로도 모서리 리사이즈",
+              touch_resize["after"] and touch_resize["after"] > touch_resize["before"] * 1.05, str(touch_resize))
+        page.click(".scene-undo")
+        page.wait_for_timeout(350)
+
+        n_before = obj_count(page)
+        page.locator(".scene-obj.selected .scene-obj-del").click()
+        page.wait_for_timeout(400)
+        check("그림 위 × 로 바로 삭제", obj_count(page) == n_before - 1, f"{n_before}→{obj_count(page)}")
+        check("× 삭제 안내 문구", "지웠어요" in page.inner_text("#toast"), page.inner_text("#toast")[:60])
+        page.click(".scene-undo")
+        page.wait_for_timeout(400)
+        check("× 삭제도 실행 취소로 되돌림", obj_count(page) == n_before, f"n={obj_count(page)}")
 
         # ---------------------------------------------------------------
         # 5. 사물 조작 — 크기·반전·회전·순서·복제·잠금·삭제
@@ -368,6 +482,9 @@ def main():
               abs(obj_style(page, 0)["left"] - locked_before) < 0.3,
               f"{locked_before} → {obj_style(page, 0)['left']}")
         check("잠금 표시(🔒)", page.locator(".scene-obj.locked .scene-obj-lock").count() >= 1)
+        check("잠긴 사물 — 리사이즈 핸들·× 숨김",
+              page.locator(".scene-obj.selected.locked .scene-handle").count() == 0
+              and page.locator(".scene-obj.selected.locked .scene-obj-del").count() == 0)
         page.click(".scene-act-lock")
         page.wait_for_timeout(250)
 
@@ -650,6 +767,10 @@ def main():
         sel_w = obj_style(page, obj_count(page) - 1)["width"]
         disabled = page.evaluate("() => ({ up: document.querySelector('.scene-act-size-up').disabled, del: document.querySelector('.scene-act-delete').disabled, rot: document.querySelector('.scene-act-rot-right').disabled })")
         check("아동 모드 ON — 크기·회전·삭제 제한", disabled["up"] and disabled["del"] and disabled["rot"], str(disabled))
+        check("아동 모드 — 선택해도 리사이즈 핸들·× 안 나오게",
+              page.locator(".scene-obj.selected").count() == 1
+              and page.locator(".scene-obj.selected .scene-handle").count() == 0
+              and page.locator(".scene-obj.selected .scene-obj-del").count() == 0)
         pos_before = obj_style(page, obj_count(page) - 1)["left"]
         tbox = page.locator(".scene-obj.selected").bounding_box()
         page.mouse.move(tbox["x"] + tbox["width"] / 2, tbox["y"] + tbox["height"] / 2)
@@ -664,6 +785,9 @@ def main():
         check("허용 항목(크기)을 켜면 그 조작만 열림",
               not page.evaluate("() => document.querySelector('.scene-act-size-up').disabled")
               and page.evaluate("() => document.querySelector('.scene-act-delete').disabled"))
+        check("허용 항목(크기)만 켜면 핸들은 나오고 × 는 숨김",
+              page.locator(".scene-obj.selected .scene-handle").count() == 4
+              and page.locator(".scene-obj.selected .scene-obj-del").count() == 0)
         page.click(".scene-child-toggle")
         page.wait_for_timeout(300)
 

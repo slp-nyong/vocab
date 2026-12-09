@@ -1688,12 +1688,14 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 .scene-obj {
   position: absolute;
-  cursor: grab;
+  cursor: default;
   touch-action: none;
   transform-origin: center center;
   will-change: left, top;
+  /* 그림 상자(600×600 정사각)의 투명 여백은 손가락을 받지 않는다.
+     실제로 잡히는 곳은 아래 .scene-obj-frame — 그림 잉크 영역에 맞춘 상자다. */
+  pointer-events: none;
 }
-.scene-obj:active { cursor: grabbing; }
 .scene-obj-img {
   display: block;
   width: 100%;
@@ -1703,17 +1705,26 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   -webkit-user-drag: none;
   filter: drop-shadow(0 4px 6px rgba(78, 54, 36, 0.18));
 }
-.scene-obj.selected { z-index: 400 !important; }
-.scene-obj.selected::after {
-  content: '';
+
+/* 그림의 실제 잉크 영역에 맞춘 상자 — 선택 점선·집기 영역·모서리 핸들의 기준 */
+.scene-obj-frame {
   position: absolute;
-  inset: -6px;
-  border: 2.5px dashed var(--brand);
+  pointer-events: auto;
+  cursor: grab;
   border-radius: 10px;
-  background: rgba(226, 100, 138, 0.07);
-  pointer-events: none;
+  touch-action: none;
 }
+.scene-obj-frame:active { cursor: grabbing; }
+.scene-obj.selected { z-index: 400 !important; }
+.scene-obj.selected .scene-obj-frame {
+  border: 2.5px dashed var(--brand);
+  background: rgba(226, 100, 138, 0.06);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6);
+}
+.scene-stage.resizing,
+.scene-stage.resizing .scene-obj { cursor: nwse-resize; }
 .scene-obj.locked { cursor: default; }
+.scene-obj.locked .scene-obj-frame { cursor: default; }
 .scene-obj.locked .scene-obj-img { filter: drop-shadow(0 3px 4px rgba(78, 54, 36, 0.22)) grayscale(0.15); }
 
 .scene-obj-name {
@@ -1745,16 +1756,52 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 }
 .scene-handle {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: #fff;
   border: 2.5px solid var(--brand);
-  pointer-events: none;
-  z-index: 2;
+  box-shadow: 0 1px 3px rgba(78, 54, 36, 0.28);
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 3;
 }
-.scene-handle-tl { left: -12px; top: -12px; }
-.scene-handle-br { right: -12px; bottom: -12px; }
+.scene-handle-nw { left: -7.5px; top: -7.5px; cursor: nwse-resize; }
+.scene-handle-ne { right: -7.5px; top: -7.5px; cursor: nesw-resize; }
+.scene-handle-sw { left: -7.5px; bottom: -7.5px; cursor: nesw-resize; }
+.scene-handle-se { right: -7.5px; bottom: -7.5px; cursor: nwse-resize; }
+
+/* 선택한 사물을 그림에서 바로 지우는 × (핸들과 겹치지 않게 테두리 위쪽 가운데) */
+.scene-obj-del {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 9px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--danger);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 2px 7px rgba(78, 54, 36, 0.3);
+}
+.scene-obj-del:hover { background: #c73f36; }
+.scene-obj-frame.flip-toolbar .scene-obj-del {
+  bottom: auto;
+  top: 100%;
+  margin-bottom: 0;
+  margin-top: 9px;
+}
 
 .scene-stage-hint {
   position: absolute;
@@ -2122,7 +2169,13 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .scene-stage-wrap { padding: 5px; border-radius: 16px; }
   .scene-stage { border-radius: 12px; }
   .scene-obj-name { font-size: 9px; padding: 0 5px; bottom: -3px; }
-  .scene-objects .scene-obj.selected::after { inset: -4px; border-width: 2px; }
+  .scene-objects .scene-obj.selected .scene-obj-frame { border-width: 2px; }
+  .scene-handle { width: 21px; height: 21px; border-width: 3px; }
+  .scene-handle-nw { left: -10.5px; top: -10.5px; }
+  .scene-handle-ne { right: -10.5px; top: -10.5px; }
+  .scene-handle-sw { left: -10.5px; bottom: -10.5px; }
+  .scene-handle-se { right: -10.5px; bottom: -10.5px; }
+  .scene-obj-del { width: 30px; height: 30px; font-size: 19px; }
   .scene-under-stage { padding: 6px 2px 0; }
   .scene-stage-help { display: none; }
   .scene-obj-bar { padding: 10px; }
@@ -2142,6 +2195,17 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 @media (max-width: 400px) {
   .scene-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .scene-obj-actions .btn { font-size: 10.5px; padding: 4px 6px; }
+}
+
+/* 손가락으로만 쓰는 기기(아이패드·아이폰) — 핸들과 × 를 크게 잡는다 */
+@media (pointer: coarse) {
+  .scene-handle { width: 22px; height: 22px; border-width: 3px; }
+  .scene-handle-nw { left: -11px; top: -11px; }
+  .scene-handle-ne { right: -11px; top: -11px; }
+  .scene-handle-sw { left: -11px; bottom: -11px; }
+  .scene-handle-se { right: -11px; bottom: -11px; }
+  .scene-obj-del { width: 32px; height: 32px; font-size: 20px; margin-bottom: 11px; }
+  .scene-obj-frame.flip-toolbar .scene-obj-del { margin-top: 11px; }
 }
 
 /* ------------------------------ 인쇄 ------------------------------ */

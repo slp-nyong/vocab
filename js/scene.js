@@ -9,10 +9,10 @@ import {
 import {
   store, defaultImageUrl, stateImageUrl,
   loadSavedScenes, saveSavedScene, deleteSavedScene, getSceneSettings, saveSceneSettings,
-} from './db.js?v=7';
+} from './db.js?v=8';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=7';
+import { speakLine, stopSpeech } from './learn.js?v=8';
 
 /* ------------------------------------------------------------------ */
 /* 상수 · 기본값                                                       */
@@ -34,6 +34,12 @@ const SHEET_TYPES = [
   { value: 4, icon: '✂️', label: '오려 붙이기', sub: 'A4 세로' },
 ];
 const CUT_SIZES = ['소', '중', '대'];
+
+// 사물 크기는 화면 너비 대비 비율(0~1)이다. 크기 버튼과 모서리 리사이즈가 같은 범위를 쓴다.
+const MIN_SIZE = 0.04;
+const MAX_SIZE = 0.9;
+const RESIZE_CORNERS = ['nw', 'ne', 'sw', 'se'];
+const FULL_BOX = { x: 0, y: 0, w: 1, h: 1 };   // 그림 외곽 상자를 아직 못 쟀을 때
 
 function defaultSettings() {
   return {
@@ -77,6 +83,7 @@ const state = {
   undo: [],
   redo: [],
   drag: null,
+  resize: null,         // 모서리 핸들로 크기를 바꾸는 중
   settings: defaultSettings(),
   goals: new Set(readGoals()),
   filters: { q: '', pos: '', category: '', place: '', onlyGoals: false },
@@ -215,9 +222,70 @@ async function removeWhiteBackdrop(src) {
   return canvas.toDataURL('image/png');
 }
 
+/* 그림의 실제 잉크 영역(content bbox)
+   600×600 정사각 PNG 안에는 투명 여백이 많아, 그대로 두면 선택 점선·집기 영역이
+   그림보다 훨씬 크게 보인다. 알파 > 10 인 픽셀의 외곽을 비율(0~1)로 재어 캐싱한다.
+   저장 좌표·크기는 그대로 두고 '보이는 테두리'만 그림에 맞춘다(내보내기·인쇄와 어긋나지 않게). */
+const boxCache = new Map();      // src → {x, y, w, h}
+const boxPending = new Map();    // src → Promise
+
+function artBox(src) {
+  return boxCache.get(src) || null;
+}
+
+function measureArtBox(src) {
+  if (!src) return Promise.resolve(null);
+  if (boxCache.has(src)) return Promise.resolve(boxCache.get(src));
+  if (boxPending.has(src)) return boxPending.get(src);
+  const job = (async () => {
+    try {
+      const img = await loadImage(src);
+      const nw = img.naturalWidth || 0;
+      const nh = img.naturalHeight || 0;
+      if (!nw || !nh) return null;
+      const scale = Math.min(1, 256 / Math.max(nw, nh));
+      const w = Math.max(1, Math.round(nw * scale));
+      const h = Math.max(1, Math.round(nh * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let minX = w; let minY = h; let maxX = -1; let maxY = -1;
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          if (data[(y * w + x) * 4 + 3] > 10) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) return FULL_BOX;
+      const box = {
+        x: minX / w,
+        y: minY / h,
+        w: (maxX - minX + 1) / w,
+        h: (maxY - minY + 1) / h,
+      };
+      boxCache.set(src, box);
+      return box;
+    } catch {
+      return FULL_BOX;
+    } finally {
+      boxPending.delete(src);
+    }
+  })();
+  boxPending.set(src, job);
+  return job;
+}
+
 async function warmImages(objects) {
   const list = [...new Set(objects.map((o) => rawImageFor(o)).filter(Boolean))];
   await Promise.all(list.map((src) => cutout(src)));
+  await Promise.all(objects.map((o) => measureArtBox(imageFor(o))));
 }
 
 function labelFor(obj) {
@@ -397,6 +465,7 @@ function buildUI(host) {
     renderSettings();
     renderObjectBar();
     renderPalette();
+    renderStage();
     if (state.settings.childMode) {
       toast('아동 모드 — 움직이기만 되고 크기·회전·삭제는 잠깁니다', 'ok', 2800);
     } else {
@@ -422,6 +491,7 @@ function buildUI(host) {
     input.addEventListener('change', () => {
       state.settings.allow[key] = input.checked;
       persistSettings();
+      renderStage();
       renderObjectBar();
       renderPalette();
     });
@@ -473,7 +543,7 @@ function buildUI(host) {
   refs.hint = hint;
 
   const stageStatus = el('div', { class: 'scene-stage-status' });
-  const stageHelp = el('p', { class: 'field-hint scene-stage-help', id: 'sceneStageHelp', html: '사물을 끌어 옮기고, 이름을 눌러 선택한 뒤 아래 조작 바에서 크기·회전·순서를 바꿔 보세요. 같은 사물도 여러 개 놓을 수 있어요.' });
+  const stageHelp = el('p', { class: 'field-hint scene-stage-help', id: 'sceneStageHelp', html: '사물을 끌어 옮기고, 모서리 동그라미를 끌어 크기를 바꾸고, 위의 <b>×</b> 로 바로 지울 수 있어요. 아래 조작 바에서 회전·순서·잠금도 바꿀 수 있고, 같은 사물을 여러 개 놓을 수 있어요.' });
 
   // ---------------- 사물 조작 바 ----------------
   const objLabel = el('div', { class: 'scene-obj-label' });
@@ -686,6 +756,8 @@ function renderStage() {
 function objectEl(obj, index) {
   const word = wordById(obj.wordId);
   const selected = obj.uid === state.selectedUid;
+  const src = imageFor(obj);
+  const box = artBox(src) || FULL_BOX;
   const wrap = el('div', {
     class: 'scene-obj' + (selected ? ' selected' : '') + (obj.locked ? ' locked' : ''),
     dataset: { uid: obj.uid, wordId: obj.wordId, state: obj.state || '' },
@@ -696,20 +768,68 @@ function objectEl(obj, index) {
   });
   wrap.append(el('img', {
     class: 'scene-obj-img',
-    src: imageFor(obj),
+    src,
     alt: '',
     draggable: 'false',
     style: `transform: scaleX(${obj.flip ? -1 : 1});`,
   }));
+
+  // 선택 테두리·집기 영역은 그림의 실제 잉크 영역(box)에 맞춰 그린다.
+  const frame = el('div', { class: 'scene-obj-frame', style: frameStyle(box) });
   if (state.settings.showName) {
-    wrap.append(el('span', { class: 'scene-obj-name', html: esc(labelFor(obj)) }));
+    frame.append(el('span', { class: 'scene-obj-name', html: esc(labelFor(obj)) }));
   }
-  if (obj.locked) wrap.append(el('span', { class: 'scene-obj-lock', html: '🔒', 'aria-hidden': 'true' }));
   if (selected) {
-    wrap.append(el('span', { class: 'scene-handle scene-handle-tl', 'aria-hidden': 'true' }));
-    wrap.append(el('span', { class: 'scene-handle scene-handle-br', 'aria-hidden': 'true' }));
+    if (!obj.locked && can('size')) {
+      RESIZE_CORNERS.forEach((corner) => {
+        frame.append(el('span', {
+          class: `scene-handle scene-handle-${corner}`,
+          dataset: { corner },
+          'aria-hidden': 'true',
+        }));
+      });
+    }
+    if (!obj.locked && can('delete')) {
+      const del = el('button', {
+        class: 'scene-obj-del', type: 'button',
+        title: '이 사물 지우기', 'aria-label': `${labelFor(obj) || '사물'} 지우기`,
+      }, ['×']);
+      del.addEventListener('pointerdown', (event) => event.stopPropagation());
+      del.addEventListener('click', (event) => {
+        event.stopPropagation();
+        runAction('delete');
+        toast('사물을 지웠어요 — 실행 취소(↶)로 되돌릴 수 있어요', 'ok', 2200);
+      });
+      frame.append(del);
+      if (toolbarNeedsFlip(obj, box)) frame.classList.add('flip-toolbar');
+    }
+  }
+  wrap.append(frame);
+  if (obj.locked) wrap.append(el('span', { class: 'scene-obj-lock', html: '🔒', 'aria-hidden': 'true' }));
+
+  // 그림을 처음 재는 중이면, 잰 뒤에 테두리를 그림에 맞춰 다시 맞춘다.
+  if (!artBox(src)) {
+    measureArtBox(src).then((measured) => {
+      if (!measured || !frame.isConnected) return;
+      frame.setAttribute('style', frameStyle(measured));
+      if (selected && frame.classList.contains('flip-toolbar') !== toolbarNeedsFlip(obj, measured)) {
+        frame.classList.toggle('flip-toolbar', toolbarNeedsFlip(obj, measured));
+      }
+    });
   }
   return wrap;
+}
+
+function frameStyle(box) {
+  return `left:${(box.x * 100).toFixed(3)}%; top:${(box.y * 100).toFixed(3)}%;`
+    + ` width:${(box.w * 100).toFixed(3)}%; height:${(box.h * 100).toFixed(3)}%;`;
+}
+
+// 그림 위쪽에 × 버튼 자리가 없으면 아래쪽에 붙인다.
+// (무대는 3:2 비율이라 사물 높이는 size × 1.5 만큼의 세로 비율을 차지한다)
+function toolbarNeedsFlip(obj, box) {
+  const frameTop = obj.y - 0.75 * obj.size + box.y * 1.5 * obj.size;
+  return frameTop < 0.09;
 }
 
 function renderHistoryButtons() {
@@ -805,7 +925,7 @@ function renderObjectBar() {
         renderStage();
         // 상태 그림도 흰 배경이면 오려낸 뒤 다시 그린다.
         const base = rawImageFor(obj);
-        if (!cutCache.has(base)) cutout(base).then(() => { if (state.mounted) renderStage(); });
+        if (!cutCache.has(base)) cutout(base).then(() => measureArtBox(imageFor(obj))).then(() => { if (state.mounted) renderStage(); });
         if (state.settings.tts) {
           const line = key ? stateLabel(word.word, key) : word.word;
           speakLine(line, { wordId: word.id, rate: state.settings.rate });
@@ -986,8 +1106,11 @@ function addObject(word) {
     return null;
   }
   // 흰 배경 그림은 먼저 오려내고 놓는다 (놓은 뒤 흰 사각형이 보이지 않게).
-  if (!cutCache.has(rawImageFor({ wordId: word.id, state: '' }))) {
-    cutout(rawImageFor({ wordId: word.id, state: '' })).then(() => renderStage());
+  const rawSrc = rawImageFor({ wordId: word.id, state: '' });
+  if (!cutCache.has(rawSrc)) {
+    cutout(rawSrc).then(() => measureArtBox(imageFor({ wordId: word.id, state: '' }))).then(() => renderStage());
+  } else {
+    measureArtBox(imageFor({ wordId: word.id, state: '' })).then(() => renderStage());
   }
   pushHistory();
   const size = SIZE_PRESETS[state.settings.defaultSize] || SIZE_PRESETS['중'];
@@ -1128,11 +1251,43 @@ function pointToNorm(event) {
   };
 }
 
+function updateObjectMeta() {
+  const obj = selectedObject();
+  const meta = state.refs?.objLabel?.querySelector('.scene-obj-meta');
+  if (!obj || !meta) return;
+  meta.textContent = `크기 ${Math.round(obj.size * 100)}% · ${obj.rot}°${obj.flip ? ' · 반전' : ''}${obj.locked ? ' · 잠금' : ''}`;
+}
+
 function wireStage() {
   const stage = state.refs.stage;
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.button != null && event.button > 0) return;
+    // × 삭제 버튼은 버튼이 직접 처리한다 (끌기 시작 금지)
+    if (event.target.closest?.('.scene-obj-del')) return;
+
+    // 모서리 핸들을 잡으면 이동이 아니라 크기 조절
+    const handle = event.target.closest?.('.scene-handle');
+    if (handle) {
+      const host = handle.closest('.scene-obj');
+      const target = host ? state.objects.find((o) => o.uid === host.dataset.uid) : null;
+      if (!target || target.locked || !can('size')) return;
+      const rect = stage.getBoundingClientRect();
+      const centerX = rect.left + target.x * rect.width;
+      const centerY = rect.top + target.y * rect.height;
+      state.drag = null;
+      state.resize = {
+        uid: target.uid,
+        startDist: Math.max(8, Math.hypot(event.clientX - centerX, event.clientY - centerY)),
+        startSize: target.size,
+        pushed: false,
+      };
+      try { stage.setPointerCapture(event.pointerId); } catch { /* 지원하지 않는 브라우저 */ }
+      stage.classList.add('resizing');
+      event.preventDefault();
+      return;
+    }
+
     const node = event.target.closest?.('.scene-obj');
     const point = pointToNorm(event);
 
@@ -1167,6 +1322,27 @@ function wireStage() {
   });
 
   stage.addEventListener('pointermove', (event) => {
+    const resize = state.resize;
+    if (resize) {
+      const rect = stage.getBoundingClientRect();
+      const obj = state.objects.find((o) => o.uid === resize.uid);
+      if (!obj) return;
+      const centerX = rect.left + obj.x * rect.width;
+      const centerY = rect.top + obj.y * rect.height;
+      const dist = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+      // 가운데를 향해 다가가면 줄어들고, 멀어지면 커진다. 그림은 가운데를 기준으로 자란다.
+      if (!resize.pushed && Math.abs(dist - resize.startDist) < 3) return;
+      if (!resize.pushed) {
+        pushHistory();
+        resize.pushed = true;
+      }
+      obj.size = clamp(resize.startSize * (dist / resize.startDist), MIN_SIZE, MAX_SIZE);
+      const node = state.refs.layer.querySelector(`.scene-obj[data-uid="${obj.uid}"]`);
+      if (node) node.style.width = `${(obj.size * 100).toFixed(3)}%`;
+      updateObjectMeta();
+      return;
+    }
+
     const drag = state.drag;
     if (!drag) return;
     const rect = stage.getBoundingClientRect();
@@ -1191,6 +1367,17 @@ function wireStage() {
   });
 
   const endDrag = (event) => {
+    const resize = state.resize;
+    if (resize) {
+      state.resize = null;
+      stage.classList.remove('resizing');
+      try { stage.releasePointerCapture(event.pointerId); } catch { /* 이미 해제됨 */ }
+      if (resize.pushed) {
+        updateStatusLine();
+        renderObjectBar();
+      }
+      return;
+    }
     const drag = state.drag;
     if (!drag) return;
     state.drag = null;

@@ -17,6 +17,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import socketserver
 import sys
@@ -34,6 +35,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 WIP = ROOT / "wip"
+ART_V = re.search(r"export const ART_VERSION = (\d+);", (ROOT / "js" / "seed.js").read_text()).group(1)
+SEED_V = int(re.search(r"export const SEED_VERSION = (\d+);", (ROOT / "js" / "seed.js").read_text()).group(1))
 CHROME = os.environ.get("VOCAB_CHROME") or "/workspace/.cache/chrome/chrome-headless-shell-linux64/chrome-headless-shell"
 if not Path(CHROME).exists():
     CHROME = None
@@ -143,7 +146,7 @@ def main():
                       fridge: pick('냉장고').states, apple: pick('사과').states, egg: pick('계란').states },
           };
         }""")
-        check("시드 버전 4로 갱신", db_state["seedVersion"] == 4, str(db_state["seedVersion"]))
+        check(f"시드 버전 {SEED_V}로 갱신", db_state["seedVersion"] == SEED_V, str(db_state["seedVersion"]))
         check("그림 자산 88장 · 임시 SVG 잔존 0건",
               db_state["assets"] == 88 and db_state["svgCount"] == 0,
               f"assets={db_state['assets']} svg={db_state['svgCount']}")
@@ -196,12 +199,12 @@ def main():
         apple = db_state["sample"]["apple"]
         egg = db_state["sample"]["egg"]
         check("냉장고 상태 2종 = 열린/닫힌 파일",
-              fridge.get("열린", {}).get("dataUrl") == "assets/art/state_fridge_open.webp?v=4"
-              and fridge.get("닫힌", {}).get("dataUrl") == "assets/art/state_fridge_closed.webp?v=4", str(fridge))
+              fridge.get("열린", {}).get("dataUrl") == f"assets/art/state_fridge_open.webp?v={ART_V}"
+              and fridge.get("닫힌", {}).get("dataUrl") == f"assets/art/state_fridge_closed.webp?v={ART_V}", str(fridge))
         check("사과 상태 2종 = 씻은/자른 파일",
-              apple.get("씻은", {}).get("dataUrl") == "assets/art/state_apple_washed.webp?v=4"
-              and apple.get("자른", {}).get("dataUrl") == "assets/art/state_apple_cut.webp?v=4", str(apple))
-        check("계란 '깬' 상태 그림 유지", egg.get("깬", {}).get("dataUrl") == "assets/art/egg_broken.webp?v=4", str(egg))
+              apple.get("씻은", {}).get("dataUrl") == f"assets/art/state_apple_washed.webp?v={ART_V}"
+              and apple.get("자른", {}).get("dataUrl") == f"assets/art/state_apple_cut.webp?v={ART_V}", str(apple))
+        check("계란 '깬' 상태 그림 유지", egg.get("깬", {}).get("dataUrl") == f"assets/art/egg_broken.webp?v={ART_V}", str(egg))
 
         # 편집기 안 표기 확인
         labels = {}
@@ -230,7 +233,7 @@ def main():
         # ---------------------------------------------------------------
         bgs = db_state["backgrounds"]
         check("배경 2종 = 기본/빈", [b["type"] for b in bgs] == ["기본", "빈"], str(bgs))
-        check("배경 파일 경로", [b["src"] for b in bgs] == ["assets/bg/kitchen_default.webp?v=4", "assets/bg/kitchen_empty.webp?v=4"], str([b['src'] for b in bgs]))
+        check("배경 파일 경로", [b["src"] for b in bgs] == [f"assets/bg/kitchen_default.webp?v={ART_V}", f"assets/bg/kitchen_empty.webp?v={ART_V}"], str([b['src'] for b in bgs]))
         hashes = page.evaluate("""async () => {
           const hash = async (url) => {
             const buf = await (await fetch(url)).arrayBuffer();
@@ -310,7 +313,7 @@ def main():
                    loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
         }""")
         check("옛 시드(SVG 88장) → 새 WebP 88장 자동 갱신",
-              old_count == 88 and after["version"] == 4 and after["svg"] == 0 and after["webp"] == 88 and after["bgWebp"] == 2,
+              old_count == 88 and after["version"] == SEED_V and after["svg"] == 0 and after["webp"] == 88 and after["bgWebp"] == 2,
               f"old={old_count} after={after}")
         check("갱신 후 카드 그림 83장 표시", after["loaded"] == 83, str(after))
         ctx2.close()
