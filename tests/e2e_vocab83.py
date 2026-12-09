@@ -429,7 +429,7 @@ def main():
                    cards: document.querySelectorAll('.word-card').length,
                    loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
         }""")
-        check("새로고침 한 번에 시드 3 · 83어휘 · 88그림 자동 갱신",
+        check("새로고침 한 번에 시드 4 · 83어휘 · 88그림 자동 갱신",
               after_state["v"] == 4 and after_state["words"] == 83 and after_state["assets"] == 88 and after_state["cards"] == 83,
               str({k: after_state[k] for k in ("v", "words", "assets", "cards")}))
         check("갱신 후에도 중복 어휘 0건", not after_state["dup"], str(after_state["dup"]))
