@@ -1647,6 +1647,37 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 /* ------------------------------ 장면 캔버스 ------------------------------ */
 
+/* 무대 바로 위 : 사물 이름(글자) 숨김 버튼 — 설정 바를 접어도 늘 보인다 */
+.scene-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+.scene-name-state {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.scene-name-quick {
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: #f1efec;
+  color: var(--ink-mute);
+  flex: none;
+}
+.scene-name-quick:hover { border-color: #cfbdaa; }
+.scene-name-quick.is-on { background: var(--mint-soft); border-color: #b9e2da; color: #1f7f73; }
+
 .scene-stage-wrap {
   position: relative;
   border-radius: var(--radius);
@@ -2174,6 +2205,9 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .scene-tool-group { flex: 0 1 auto; justify-content: flex-start; }
   .scene-tool-group + .scene-tool-group { padding-left: 0; margin-left: 0; border-left: 0; }
   .scene-tools .btn { font-size: 11.5px; padding: 6px 8px; }
+  .scene-stage-bar { gap: 6px 8px; }
+  .scene-name-state { font-size: 11.5px; }
+  .scene-name-quick { font-size: 12px; padding: 6px 12px; }
   .scene-stage-wrap { padding: 5px; border-radius: 16px; }
   .scene-stage { border-radius: 12px; }
   .scene-obj-name { font-size: 9px; padding: 0 5px; bottom: -3px; }

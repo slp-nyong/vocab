@@ -159,12 +159,12 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=8 을 불러옴", "js/app.js?v=8" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=9 을 불러옴", "js/app.js?v=9" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=7" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=7) 없음", not stale, str(stale))
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=8" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=8) 없음", not stale, str(stale))
     check("의자 그림 투명화로 SEED_VERSION·ART_VERSION = 5",
           "export const SEED_VERSION = 5" in js_sources["seed"] and "export const ART_VERSION = 5" in js_sources["seed"],
           [ln for ln in js_sources["seed"].splitlines() if "VERSION = " in ln])
@@ -722,6 +722,56 @@ def main():
             page.click(".scene-bar .learn-bar-head")
             page.wait_for_timeout(300)
 
+        # 무대 위 '글자 숨기기' 버튼 — 설정 바를 접어 두어도 늘 보이고, 설정과 양방향 동기화
+        page.fill(".scene-search-box input", "사과")
+        page.wait_for_timeout(320)
+        page.locator(".scene-card").first.click()
+        page.wait_for_timeout(450)
+        page.click(".scene-bar .learn-bar-head")          # 치료사 설정 바를 접는다
+        page.wait_for_timeout(300)
+        quick = page.locator(".scene-stage-bar .scene-name-quick")
+        check("설정 바를 접어도 무대 위 글자 숨김 버튼이 보임",
+              page.locator(".scene-bar.collapsed").count() == 1 and quick.is_visible()
+              and page.locator(".scene-obj-name").count() > 0,
+              f"names={page.locator('.scene-obj-name').count()}")
+        check("글자 숨김 버튼은 무대 바로 위, 설정 바 밖에 있음",
+              page.locator(".scene-bar .scene-name-quick").count() == 0
+              and page.locator(".scene-stage-wrap .scene-name-quick").count() == 0
+              and page.locator(".scene-left > .scene-stage-bar .scene-name-quick").count() == 1)
+        check("버튼 문구·상태가 현재(글자 보임)를 보여 줌",
+              "글자 숨기기" in quick.inner_text() and quick.get_attribute("aria-pressed") == "true"
+              and "보여요" in page.inner_text(".scene-name-state"),
+              f"{quick.inner_text()} / {page.inner_text('.scene-name-state')}")
+
+        quick.click()
+        page.wait_for_timeout(300)
+        check("무대 위 버튼 클릭 → 사물 하단 글자·팔레트 이름 즉시 사라짐",
+              page.locator(".scene-obj-name").count() == 0 and page.locator(".scene-card-name").count() == 0)
+        check("버튼 문구·상태가 숨김으로 바뀜",
+              "글자 보이기" in quick.inner_text() and quick.get_attribute("aria-pressed") == "false"
+              and "숨겼어요" in page.inner_text(".scene-name-state"),
+              f"{quick.inner_text()} / {page.inner_text('.scene-name-state')}")
+
+        page.click(".scene-bar .learn-bar-head")          # 설정 바를 펼친다 (동기화 확인)
+        page.wait_for_timeout(300)
+        check("설정 바의 어휘명 토글도 함께 OFF 로 동기화",
+              page.evaluate("() => document.querySelector('.scene-toggle-name').getAttribute('aria-pressed')") == "false")
+        page.click(".scene-toggle-name")
+        page.wait_for_timeout(300)
+        check("설정 바에서 다시 켜면 무대 위 버튼도 '글자 숨기기'로 동기화",
+              quick.get_attribute("aria-pressed") == "true" and "글자 숨기기" in quick.inner_text()
+              and page.locator(".scene-obj-name").count() > 0,
+              f"{quick.inner_text()}")
+        quick.click()
+        page.wait_for_timeout(300)
+        check("무대 위 버튼으로 다시 숨기면 글자가 재차 사라짐", page.locator(".scene-obj-name").count() == 0)
+        quick.click()
+        page.wait_for_timeout(300)
+        check("한 번 더 누르면 글자가 바로 다시 나타남",
+              page.locator(".scene-obj-name").count() > 0 and "글자 숨기기" in quick.inner_text())
+        page.fill(".scene-search-box input", "")
+        page.wait_for_timeout(300)
+
         page.click(".scene-toggle-name")
         page.wait_for_timeout(350)
         check("어휘명 OFF — 사물 이름·팔레트 이름 숨김",
@@ -772,6 +822,8 @@ def main():
               and page.locator(".scene-obj.selected .scene-handle").count() == 0
               and page.locator(".scene-obj.selected .scene-obj-del").count() == 0)
         pos_before = obj_style(page, obj_count(page) - 1)["left"]
+        page.locator(".scene-obj.selected").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
         tbox = page.locator(".scene-obj.selected").bounding_box()
         page.mouse.move(tbox["x"] + tbox["width"] / 2, tbox["y"] + tbox["height"] / 2)
         page.mouse.down()
@@ -801,6 +853,10 @@ def main():
         check("새로고침 후 장면 설정 유지(어휘명 OFF·기본 크기 대)",
               page.locator(".scene-card-name").count() == 0
               and page.evaluate("() => document.querySelector('.scene-size[data-size=\"대\"]').getAttribute('aria-pressed')") == "true")
+        check("새로고침 후 무대 위 글자 버튼도 OFF 상태로 복원",
+              page.evaluate("() => document.querySelector('.scene-name-quick').getAttribute('aria-pressed')") == "false"
+              and "글자 보이기" in page.inner_text(".scene-name-quick"),
+              page.inner_text(".scene-name-quick"))
         if page.locator(".scene-bar").evaluate("b => b.classList.contains('collapsed')"):
             page.click(".scene-bar .learn-bar-head")
             page.wait_for_timeout(250)
@@ -954,6 +1010,15 @@ def main():
                 vp.wait_for_timeout(300)
             check(f"{label} 터치로 사물 배치", vp.locator(".scene-obj").count() >= 3,
                   f"n={vp.locator('.scene-obj').count()}")
+
+            vp.locator(".scene-name-quick").tap()
+            vp.wait_for_timeout(300)
+            hidden_names = vp.locator(".scene-obj-name").count()
+            vp.locator(".scene-name-quick").tap()
+            vp.wait_for_timeout(300)
+            check(f"{label} 무대 위 글자 버튼 터치로 숨김·다시 보임",
+                  hidden_names == 0 and vp.locator(".scene-obj-name").count() >= 3,
+                  f"hidden={hidden_names} back={vp.locator('.scene-obj-name').count()}")
 
             # 터치 포인터로 드래그
             moved = vp.evaluate("""() => {

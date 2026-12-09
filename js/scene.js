@@ -9,10 +9,10 @@ import {
 import {
   store, defaultImageUrl, stateImageUrl,
   loadSavedScenes, saveSavedScene, deleteSavedScene, getSceneSettings, saveSceneSettings,
-} from './db.js?v=8';
+} from './db.js?v=9';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=8';
+import { speakLine, stopSpeech } from './learn.js?v=9';
 
 /* ------------------------------------------------------------------ */
 /* 상수 · 기본값                                                       */
@@ -376,6 +376,20 @@ function buildUI(host) {
     ]),
   ]);
 
+  // ---------------- 무대 위 글자 숨김 바 ----------------
+  // 치료사 설정 바를 접어 둔 채로 장면을 꾸며도 사물 이름(글자)을 바로 숨길 수 있게
+  // 무대 바로 위에 항상 보이는 버튼을 둔다. 설정과는 같은 state.settings.showName 을 쓴다.
+  const nameState = el('span', { class: 'scene-name-state' }, ['🏷️ 지금 사물 이름이 보여요']);
+  const nameQuick = el('button', {
+    class: 'btn tiny scene-name-quick is-on', type: 'button', 'aria-pressed': 'true',
+    title: '사물 그림 아래 이름(글자)을 숨깁니다',
+  }, ['🏷️ 글자 숨기기']);
+  nameQuick.addEventListener('click', () => toggleShowName());
+  refs.nameQuick = nameQuick;
+  refs.nameState = nameState;
+
+  const stageBar = el('div', { class: 'scene-stage-bar' }, [nameState, nameQuick]);
+
   // ---------------- 치료사 설정 바 ----------------
   const barBody = el('div', { class: 'learn-bar-body scene-bar-body' });
   const bar = el('section', { class: 'learn-bar panel scene-bar', 'aria-label': '장면 꾸미기 치료사 설정' }, [
@@ -400,14 +414,7 @@ function buildUI(host) {
 
   // 어휘명 표시
   const nameToggle = el('button', { class: 'btn tiny learn-toggle-name scene-toggle-name', type: 'button', 'aria-pressed': 'true' }, ['ON']);
-  nameToggle.addEventListener('click', () => {
-    state.settings.showName = !state.settings.showName;
-    persistSettings();
-    renderStage();
-    renderPalette();
-    renderSettings();
-    toast(state.settings.showName ? '사물 이름을 보여 줍니다' : '사물 이름을 숨겼어요 — 이름 말하기 활동에 좋아요', 'ok', 1900);
-  });
+  nameToggle.addEventListener('click', () => toggleShowName());
   refs.nameToggle = nameToggle;
 
   // 음성
@@ -653,6 +660,7 @@ function buildUI(host) {
 
   const main = el('div', { class: 'scene-main' }, [
     el('div', { class: 'scene-left' }, [
+      stageBar,
       el('div', { class: 'scene-stage-wrap' }, [stage, el('div', { class: 'scene-under-stage' }, [stageStatus, stageHelp])]),
       objBar,
     ]),
@@ -838,6 +846,16 @@ function renderHistoryButtons() {
   if (redoBtn) redoBtn.disabled = state.redo.length === 0;
 }
 
+// 사물 이름(글자) 표시를 뒤집고 저장한다. 치료사 설정의 토글과 무대 위 버튼이 함께 쓴다.
+function toggleShowName() {
+  state.settings.showName = !state.settings.showName;
+  persistSettings();
+  renderStage();
+  renderPalette();
+  renderSettings();
+  toast(state.settings.showName ? '사물 이름을 보여 줍니다' : '사물 이름을 숨겼어요 — 이름 말하기 활동에 좋아요', 'ok', 1900);
+}
+
 function renderSettings() {
   const refs = state.refs;
   if (!refs) return;
@@ -845,6 +863,15 @@ function renderSettings() {
   refs.nameToggle.textContent = s.showName ? 'ON' : 'OFF';
   refs.nameToggle.setAttribute('aria-pressed', String(s.showName));
   refs.nameToggle.classList.toggle('is-on', s.showName);
+  if (refs.nameQuick) {
+    refs.nameQuick.textContent = s.showName ? '🏷️ 글자 숨기기' : '🏷️ 글자 보이기';
+    refs.nameQuick.setAttribute('aria-pressed', String(s.showName));
+    refs.nameQuick.classList.toggle('is-on', s.showName);
+    refs.nameQuick.title = s.showName ? '사물 그림 아래 이름(글자)을 숨깁니다' : '사물 그림 아래 이름(글자)을 다시 보여 줍니다';
+  }
+  if (refs.nameState) {
+    refs.nameState.textContent = s.showName ? '🏷️ 지금 사물 이름이 보여요' : '🏷️ 지금 사물 이름을 숨겼어요';
+  }
   refs.ttsToggle.textContent = s.tts ? 'ON' : 'OFF';
   refs.ttsToggle.setAttribute('aria-pressed', String(s.tts));
   refs.ttsToggle.classList.toggle('is-on', s.tts);
