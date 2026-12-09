@@ -1756,20 +1756,27 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 }
 .scene-handle {
   position: absolute;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #fff;
-  border: 2.5px solid var(--brand);
+  border: 2px solid var(--brand);
   box-shadow: 0 1px 3px rgba(78, 54, 36, 0.28);
   pointer-events: auto;
   touch-action: none;
   z-index: 3;
 }
-.scene-handle-nw { left: -7.5px; top: -7.5px; cursor: nwse-resize; }
-.scene-handle-ne { right: -7.5px; top: -7.5px; cursor: nesw-resize; }
-.scene-handle-sw { left: -7.5px; bottom: -7.5px; cursor: nesw-resize; }
-.scene-handle-se { right: -7.5px; bottom: -7.5px; cursor: nwse-resize; }
+/* 점은 작게 보이되, 손가락이 닿는 범위는 넓게 (그림을 가리지 않으면서 집기 쉽게) */
+.scene-handle::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.scene-handle-nw { left: 0; top: 0; transform: translate(-50%, -50%); cursor: nwse-resize; }
+.scene-handle-ne { right: 0; top: 0; transform: translate(50%, -50%); cursor: nesw-resize; }
+.scene-handle-sw { left: 0; bottom: 0; transform: translate(-50%, 50%); cursor: nesw-resize; }
+.scene-handle-se { right: 0; bottom: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
 
 /* 선택한 사물을 그림에서 바로 지우는 × (핸들과 겹치지 않게 테두리 위쪽 가운데) */
 .scene-obj-del {
@@ -1793,6 +1800,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
+  z-index: 4;
   box-shadow: 0 2px 7px rgba(78, 54, 36, 0.3);
 }
 .scene-obj-del:hover { background: #c73f36; }
@@ -2170,12 +2178,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .scene-stage { border-radius: 12px; }
   .scene-obj-name { font-size: 9px; padding: 0 5px; bottom: -3px; }
   .scene-objects .scene-obj.selected .scene-obj-frame { border-width: 2px; }
-  .scene-handle { width: 21px; height: 21px; border-width: 3px; }
-  .scene-handle-nw { left: -10.5px; top: -10.5px; }
-  .scene-handle-ne { right: -10.5px; top: -10.5px; }
-  .scene-handle-sw { left: -10.5px; bottom: -10.5px; }
-  .scene-handle-se { right: -10.5px; bottom: -10.5px; }
-  .scene-obj-del { width: 30px; height: 30px; font-size: 19px; }
+  .scene-obj-del { width: 28px; height: 28px; font-size: 18px; }
   .scene-under-stage { padding: 6px 2px 0; }
   .scene-stage-help { display: none; }
   .scene-obj-bar { padding: 10px; }
@@ -2199,12 +2202,9 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 /* 손가락으로만 쓰는 기기(아이패드·아이폰) — 핸들과 × 를 크게 잡는다 */
 @media (pointer: coarse) {
-  .scene-handle { width: 22px; height: 22px; border-width: 3px; }
-  .scene-handle-nw { left: -11px; top: -11px; }
-  .scene-handle-ne { right: -11px; top: -11px; }
-  .scene-handle-sw { left: -11px; bottom: -11px; }
-  .scene-handle-se { right: -11px; bottom: -11px; }
-  .scene-obj-del { width: 32px; height: 32px; font-size: 20px; margin-bottom: 11px; }
+  .scene-handle { width: 18px; height: 18px; }
+  .scene-handle::after { inset: -10px; }
+  .scene-obj-del { width: 30px; height: 30px; font-size: 19px; margin-bottom: 11px; }
   .scene-obj-frame.flip-toolbar .scene-obj-del { margin-top: 11px; }
 }
 
