@@ -8,7 +8,7 @@ import {
 import {
   store, saveWord, deleteWordCascade, findWordByName, addAsset, removeAsset, addCategory,
   removeCategory, assetsOfWord, stats,
-} from './db.js';
+} from './db.js?v=6';
 import { POS_LIST, PLACES, CONTENTS, DIFFICULTY, STATE_PRESETS, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 import { renderBatch } from './batch.js';

@@ -3,15 +3,17 @@
 
 import { DEFAULT_CATEGORIES, UNCATEGORIZED, CONTENTS } from './config.js';
 import { artDataUrl, backgroundDataUrl } from './art.js';
-import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js';
+import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=6';
 
 // 시드 버전 — 그림·표기를 새로 반영할 때 올린다. 기기에 옛 시드가 있어도 db.js가 새 시드로 맞춘다.
 // 3 (2026-12-06): 사물 정면형 8종 교체 + 주방 어휘 11종 추가 (총 83어휘)
-export const SEED_VERSION = 3;
+// 4 (2026-12-09): 동작·형용사·명사 그림 12종 교체 (씻다·요리하다·설거지하다·닦다·열다·닫다·먹다·마시다·우유·크다·작다·더럽다)
+export const SEED_VERSION = 4;
 
 // 그림 파일 캐시 버스팅 값 — 그림을 바꿀 때 SEED_VERSION과 함께 올린다.
 // 주소 끝에 ?v= 를 붙여 브라우저·CDN이 옛 그림을 쓰지 않게 한다.
-export const ART_VERSION = 3;
+// 4 (2026-12-09): 그림 12종 교체에 맞춰 올림
+export const ART_VERSION = 4;
 
 function artPath(path) {
   return path ? `${path}?v=${ART_VERSION}` : path;

@@ -3,12 +3,12 @@
 은영 님이 승인한 '사물 정면형 8종 교체 + 주방 어휘 11종 추가'가 실서버에
 정확히 반영됐는지 확인한다.
 
-1) 총 83어휘 · 그림 88장(기본 83 + 상태 5) · 배경 2종 · 시드 버전 3
+1) 총 83어휘 · 그림 88장(기본 83 + 상태 5) · 배경 2종 · 시드 버전 4
 2) 교체 8종 — front_* 그림으로 바뀌고, 승인 PNG(front_items)와 같은 그림
 3) 유지 11종 — front_items 에 같은 이름이 있어도 기존 또박톡 그림 그대로(바이트 동일)
 4) 추가 11종 — 품사·범주·장소·관련 어휘가 채워지고, 승인 PNG(added_11)와 같은 그림
    (`젓다` 는 수정된 소형 냄비 판)
-5) 그림 88장 모두 HTTP 200 · 브라우저 디코드 600×600, ?v=3 캐시 버스팅
+5) 그림 88장 모두 HTTP 200 · 브라우저 디코드 600×600, ?v=4 캐시 버스팅
 6) PC·폰 스크린샷 + 교체 전/후 · 추가 11종 확인 시트
 
 실행:
@@ -244,7 +244,7 @@ def main():
             posCounts: words.reduce((m, w) => (m[w.pos] = (m[w.pos] || 0) + 1, m), {}),
           };
         }""")
-        check("IndexedDB 시드 버전 3", db["seedVersion"] == 3, str(db["seedVersion"]))
+        check("IndexedDB 시드 버전 4", db["seedVersion"] == 4, str(db["seedVersion"]))
         check("IndexedDB 어휘 83 · 그림 88 · 배경 2",
               db["wordCount"] == 83 and db["assetCount"] == 88 and db["bgCount"] == 2,
               f"words={db['wordCount']} assets={db['assetCount']} bgs={db['bgCount']}")
@@ -253,7 +253,7 @@ def main():
               db["posCounts"].get("명사") == 56 and db["posCounts"].get("동사") == 19
               and db["posCounts"].get("형용사") == 4 and db["posCounts"].get("개념어") == 4, str(db["posCounts"]))
         check("그림 88장 모두 WebP", not db["nonWebp"], str(db["nonWebp"][:3]))
-        check("그림 주소에 캐시 버스팅 ?v=3", not db["versionless"], str(db["versionless"][:3]))
+        check("그림 주소에 캐시 버스팅 ?v=4", not db["versionless"], str(db["versionless"][:3]))
 
         # ---------------------------------------------------------------
         # 2. 교체 8종 · 유지 11종 · 추가 11종
@@ -261,15 +261,15 @@ def main():
         for word, slug in FRONT8.items():
             s = db["samples"].get(word) or {}
             url = (s.get("image") or {}).get("dataUrl")
-            check(f"교체 · {word} → {slug}.webp?v=3", url == f"assets/art/{slug}.webp?v=3", str(url))
+            check(f"교체 · {word} → {slug}.webp?v=4", url == f"assets/art/{slug}.webp?v=4", str(url))
         for word, slug in KEEP11.items():
             s = db["samples"].get(word) or {}
             url = (s.get("image") or {}).get("dataUrl")
-            check(f"유지 · {word} → {slug}.webp?v=3 (front_items 무시)", url == f"assets/art/{slug}.webp?v=3", str(url))
+            check(f"유지 · {word} → {slug}.webp?v=4 (front_items 무시)", url == f"assets/art/{slug}.webp?v=4", str(url))
         for word, (slug, pos, cat) in ADDED11.items():
             s = db["samples"].get(word)
             ok = bool(s) and s["pos"] == pos and s["category"] == cat \
-                and (s.get("image") or {}).get("dataUrl") == f"assets/art/{slug}.webp?v=3" \
+                and (s.get("image") or {}).get("dataUrl") == f"assets/art/{slug}.webp?v=4" \
                 and s["places"]
             check(f"추가 · {word}({pos}·{cat})", ok,
                   str({k: (s or {}).get(k) for k in ("pos", "category", "places")}) + f" img={(s or {}).get('image')}")
@@ -325,16 +325,16 @@ def main():
         local_keep = {w: sha((ROOT / "assets" / "art" / f"{slug}.webp").read_bytes()) for w, slug in KEEP11.items()}
         keep_bad = []
         for word, slug in KEEP11.items():
-            got = sha(fetch(base + f"assets/art/{slug}.webp?v=3"))
+            got = sha(fetch(base + f"assets/art/{slug}.webp?v=4"))
             if got != local_keep[word]:
                 keep_bad.append(word)
         check("유지 11종 = 저장소 파일과 바이트 동일", not keep_bad, str(keep_bad))
 
         front_diffs, added_diffs = {}, {}
         for word, slug in FRONT8.items():
-            front_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v=3"), WIP / "front_items" / f"{word}.png"), 2)
+            front_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v=4"), WIP / "front_items" / f"{word}.png"), 2)
         for word, (slug, _, _) in ADDED11.items():
-            added_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v=3"), WIP / "added_11" / f"{word}.png"), 2)
+            added_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v=4"), WIP / "added_11" / f"{word}.png"), 2)
         check("교체 8종 = 정면형 승인 PNG", all(v <= 6 for v in front_diffs.values()), str(front_diffs))
         check("추가 11종 = 승인 PNG (젓다 소형 냄비 판 포함)", all(v <= 6 for v in added_diffs.values()), str(added_diffs))
 
@@ -430,12 +430,12 @@ def main():
                    loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
         }""")
         check("새로고침 한 번에 시드 3 · 83어휘 · 88그림 자동 갱신",
-              after_state["v"] == 3 and after_state["words"] == 83 and after_state["assets"] == 88 and after_state["cards"] == 83,
+              after_state["v"] == 4 and after_state["words"] == 83 and after_state["assets"] == 88 and after_state["cards"] == 83,
               str({k: after_state[k] for k in ("v", "words", "assets", "cards")}))
         check("갱신 후에도 중복 어휘 0건", not after_state["dup"], str(after_state["dup"]))
         check("갱신 후 교체 8종 = 정면형 그림",
-              all(u == f"assets/art/{FRONT8[n]}.webp?v=3" for n, u in zip(FRONT8, after_state["front"])), str(after_state["front"]))
-        check("갱신 후 추가 11종 그림 연결", all(u and u.endswith("?v=3") for u in after_state["added"]), str(after_state["added"]))
+              all(u == f"assets/art/{FRONT8[n]}.webp?v=4" for n, u in zip(FRONT8, after_state["front"])), str(after_state["front"]))
+        check("갱신 후 추가 11종 그림 연결", all(u and u.endswith("?v=4") for u in after_state["added"]), str(after_state["added"]))
         check("갱신 후 카드 그림 표시(상단 83장 중)", after_state["loaded"] > 0, str(after_state["loaded"]))
         oldp.screenshot(path=str(WIP / "vocab83_upgrade_from_v2.png"))
         old_ctx.close()
@@ -495,11 +495,11 @@ def main():
             before = Image.open(io.BytesIO(old))
         except Exception:
             before = Image.new("RGBA", (600, 600), (240, 240, 240, 255))
-        after = Image.open(io.BytesIO(fetch(base + f"assets/art/{slug}.webp?v=3")))
+        after = Image.open(io.BytesIO(fetch(base + f"assets/art/{slug}.webp?v=4")))
         before_after.append((f"{word} · 이전", before))
         before_after.append((f"{word} · 정면형", after))
     make_sheet(before_after, WIP / "verify_front8_before_after.png", 8, "사물 8종 교체 전 · 후 (실서버 기준)")
-    make_sheet([(w, Image.open(io.BytesIO(fetch(base + f'assets/art/{s}.webp?v=3')))) for w, (s, _, _) in ADDED11.items()],
+    make_sheet([(w, Image.open(io.BytesIO(fetch(base + f'assets/art/{s}.webp?v=4')))) for w, (s, _, _) in ADDED11.items()],
                WIP / "verify_added11_live.png", 6, "추가 어휘 11종 (실서버 기준)")
     if httpd:
         httpd.shutdown()

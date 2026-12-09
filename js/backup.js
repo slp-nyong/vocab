@@ -6,7 +6,7 @@ import {
 } from './utils.js';
 import {
   store, exportPayload, importPayload, validatePayload, resetToSeed, stats, storageEstimate,
-} from './db.js';
+} from './db.js?v=6';
 import { refreshAdminCounts } from './admin.js';
 
 export async function renderBackup(root) {
