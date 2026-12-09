@@ -3,7 +3,7 @@
 
 import { DEFAULT_CATEGORIES, UNCATEGORIZED, CONTENTS } from './config.js';
 import { artDataUrl, backgroundDataUrl } from './art.js';
-import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=6';
+import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=7';
 
 // 시드 버전 — 그림·표기를 새로 반영할 때 올린다. 기기에 옛 시드가 있어도 db.js가 새 시드로 맞춘다.
 // 3 (2026-12-06): 사물 정면형 8종 교체 + 주방 어휘 11종 추가 (총 83어휘)

@@ -2,9 +2,10 @@
 // 저장소 초기화 → 화면 이동(탭) → ① 어휘 배움터(Phase 2) · 관리자(공통 DB) · Phase 3~5 안내 화면
 
 import { $, $$, el, esc, toast } from './utils.js';
-import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js?v=6';
-import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js';
-import { mountLearn, stopSpeech } from './learn.js?v=6';
+import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js?v=7';
+import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js?v=7';
+import { mountLearn, stopSpeech } from './learn.js?v=7';
+import { mountScene, stopSceneSpeech } from './scene.js?v=7';
 import { PHASES, APP_NAME, BRAND_NAME, CONTENTS } from './config.js';
 import { placeholderArt, backgroundDataUrl } from './art.js';
 
@@ -20,8 +21,9 @@ function centerActiveTab() {
 
 function setView(name) {
   currentView = name;
-  // 다른 탭으로 옴기면 배움터의 이름·문장 음성이 계속 나지 않게 멈춘다.
+  // 다른 탭으로 옮기면 배움터·장면 꾸미기의 이름·문장 음성이 계속 나지 않게 멈춘다.
   if (name !== 'learn') stopSpeech();
+  if (name !== 'scene') stopSceneSpeech();
   $$('#nav .tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === name));
   $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
   centerActiveTab();
@@ -32,6 +34,12 @@ function setView(name) {
   if (name === 'learn') {
     // 관리자에서 어휘·그림을 고치고 돌아오면 최신 DB로 다시 그린다.
     mountLearn();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (name === 'scene') {
+    // 관리자에서 어휘·그림·배경을 고치고 돌아오면 최신 DB로 다시 그린다.
+    mountScene();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -164,6 +172,7 @@ document.addEventListener('vocab:data-changed', () => {
   renderStats();
   refreshAdminCounts();
   if (currentView === 'learn') mountLearn();
+  else if (currentView === 'scene') mountScene();
   else if (currentView !== 'admin') renderPhase(currentView);
 });
 

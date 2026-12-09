@@ -3,7 +3,7 @@
 // 모든 데이터는 브라우저(기기) 안에만 저장되며 외부 서버로 보내지 않는다.
 
 import { DB_NAME, DB_VERSION, SCHEMA_VERSION, UNCATEGORIZED } from './config.js';
-import { buildSeed, SEED_VERSION } from './seed.js?v=6';
+import { buildSeed, SEED_VERSION } from './seed.js?v=7';
 
 let dbPromise = null;
 
@@ -365,6 +365,80 @@ export async function removeCategory(pos, category) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 장면 꾸미기 저장 (meta)                                             */
+/* ------------------------------------------------------------------ */
+// 저장한 장면과 치료사 설정은 meta 저장소에 키 하나씩 넣는다.
+// DB_VERSION(1) 스키마는 그대로 두고, 기존 기기에서도 meta 저장소가 이미 있으므로
+// 새로 만들 필요 없이 바로 읽고 쓸 수 있다.
+
+export const SAVED_SCENES_KEY = 'saved_scenes';
+export const SCENE_SETTINGS_KEY = 'scene_settings';
+
+function normalizeScene(scene) {
+  if (!scene || typeof scene !== 'object') return null;
+  return {
+    id: String(scene.id || ''),
+    name: String(scene.name || '').trim() || '이름 없는 장면',
+    bgId: scene.bgId || null,
+    objects: Array.isArray(scene.objects)
+      ? scene.objects.filter((o) => o && o.wordId).map((o) => ({
+        uid: o.uid || `o_${Math.random().toString(36).slice(2, 8)}`,
+        wordId: o.wordId,
+        state: o.state || '',
+        x: Number.isFinite(o.x) ? o.x : 0.5,
+        y: Number.isFinite(o.y) ? o.y : 0.5,
+        size: Number.isFinite(o.size) ? o.size : 0.15,
+        rot: Number(o.rot) || 0,
+        flip: Boolean(o.flip),
+        locked: Boolean(o.locked),
+      }))
+      : [],
+    createdAt: Number(scene.createdAt) || Date.now(),
+    updatedAt: Number(scene.updatedAt) || Date.now(),
+  };
+}
+
+export async function loadSavedScenes() {
+  const list = await getMeta(SAVED_SCENES_KEY);
+  if (!Array.isArray(list)) return [];
+  const scenes = list.map(normalizeScene).filter(Boolean);
+  return scenes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+// 같은 id가 있으면 내용을 바꾸고, 없으면 새로 넣는다.
+export async function saveSavedScene(scene) {
+  const record = normalizeScene({ ...scene, updatedAt: Date.now() });
+  if (!record.id) record.id = `scene_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const list = await loadSavedScenes();
+  const idx = list.findIndex((s) => s.id === record.id);
+  if (idx >= 0) {
+    record.createdAt = list[idx].createdAt || record.createdAt;
+    list[idx] = record;
+  } else {
+    list.unshift(record);
+  }
+  await setMeta(SAVED_SCENES_KEY, list);
+  return record;
+}
+
+export async function deleteSavedScene(id) {
+  const list = await loadSavedScenes();
+  const next = list.filter((s) => s.id !== id);
+  await setMeta(SAVED_SCENES_KEY, next);
+  return list.length - next.length;
+}
+
+export async function getSceneSettings() {
+  const saved = await getMeta(SCENE_SETTINGS_KEY);
+  return saved && typeof saved === 'object' ? saved : null;
+}
+
+export async function saveSceneSettings(value) {
+  await setMeta(SCENE_SETTINGS_KEY, value && typeof value === 'object' ? value : {});
+  return value;
+}
+
+/* ------------------------------------------------------------------ */
 /* 통계                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -400,16 +474,23 @@ export async function exportPayload() {
     getAll('backgrounds'),
     getMeta('categories'),
   ]);
+  // 저장한 장면·장면 꾸미기 설정도 함께 담아 다른 기기에서 그대로 이어 쓴다.
+  const scenes = await loadSavedScenes();
+  const sceneSettings = await getSceneSettings();
   return {
     app: 'vocab-playground',
     brand: '소통의 즐거움 LAB',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    counts: { words: words.length, assets: assets.length, backgrounds: backgrounds.length },
+    counts: {
+      words: words.length, assets: assets.length, backgrounds: backgrounds.length, scenes: scenes.length,
+    },
     categories: categories || {},
     words,
     assets,
     backgrounds,
+    scenes,
+    sceneSettings: sceneSettings || null,
   };
 }
 
@@ -418,6 +499,7 @@ export function validatePayload(payload) {
   if (!Array.isArray(payload.words)) return '어휘 데이터(words)가 없습니다. 어휘 놀이터 백업 파일이 맞는지 확인해 주세요.';
   if (payload.assets && !Array.isArray(payload.assets)) return '그림 데이터(assets) 형식이 올바르지 않습니다.';
   if (payload.backgrounds && !Array.isArray(payload.backgrounds)) return '배경 데이터(backgrounds) 형식이 올바르지 않습니다.';
+  if (payload.scenes && !Array.isArray(payload.scenes)) return '저장한 장면(scenes) 형식이 올바르지 않습니다.';
   return null;
 }
 
@@ -451,12 +533,28 @@ export async function importPayload(payload, mode = 'merge') {
     await setMeta('categories', mergedCategories);
   }
 
+  // 저장한 장면 — 같은 id는 기존 것을 유지하고(병합), 덮어쓰기는 그대로 바꾼다.
+  const incomingScenes = (payload.scenes || []).map(normalizeScene).filter(Boolean);
+  const existingScenes = await loadSavedScenes();
+  const existingSceneIds = new Set(existingScenes.map((s) => s.id));
+  const scenesToPut = mode === 'overwrite'
+    ? incomingScenes
+    : [...existingScenes, ...incomingScenes.filter((s) => !existingSceneIds.has(s.id))];
+  await setMeta(SAVED_SCENES_KEY, scenesToPut);
+  if (mode === 'overwrite' || payload.sceneSettings) {
+    const incomingSettings = payload.sceneSettings && typeof payload.sceneSettings === 'object' ? payload.sceneSettings : null;
+    if (incomingSettings && (mode === 'overwrite' || !(await getSceneSettings()))) {
+      await setMeta(SCENE_SETTINGS_KEY, incomingSettings);
+    }
+  }
+
   await setMeta('lastImportAt', Date.now());
   await refreshStore();
   return {
     words: incomingWords.length,
     assets: incomingAssets.length,
     backgrounds: incomingBackgrounds.length,
+    scenes: scenesToPut.length,
     mode,
   };
 }

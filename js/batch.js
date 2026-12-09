@@ -4,7 +4,7 @@
 import {
   $, el, esc, uid, toast, prepareImage, formatBytes, isImageFile,
 } from './utils.js';
-import { store, addAsset, removeAsset, saveWord, refreshStore } from './db.js?v=6';
+import { store, addAsset, removeAsset, saveWord, refreshStore } from './db.js?v=7';
 import { POS_LIST, STATE_PRESETS, UNCATEGORIZED, CONTENTS } from './config.js';
 import { placeholderArt } from './art.js';
 

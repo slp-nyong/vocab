@@ -4,7 +4,7 @@
 // 모든 자료는 공통 DB(store.words / defaultImageUrl / assetsOfWord / stateLabel)를 그대로 쓴다.
 
 import { $, el, esc, toast, openModal } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=6';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=7';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 
@@ -283,13 +283,18 @@ function playAudioFile(url, line, rate) {
 }
 
 // kind: 'word'(이름) | 'sentence'(예문) — 시드 어휘는 자연 음성, 그 밖은 브라우저 TTS
-function speak(text, kind = 'word', wordId = null) {
+// 장면 꾸미기(scene.js)도 이 함수를 그대로 써서 같은 음성 파일·같은 재생기를 함께 쓴다.
+export function speakLine(text, { kind = 'word', wordId = null, rate = null } = {}) {
   const line = String(text || '').trim();
   if (!line) return false;
-  const rate = Number(state.settings.rate) || DEFAULT_SETTINGS.rate;
+  const chosen = Number(rate) || Number(state.settings.rate) || DEFAULT_SETTINGS.rate;
   const url = audioSource(line, kind, wordId);
-  if (url) return playAudioFile(url, line, rate);
-  return speakWithSynth(line, rate);
+  if (url) return playAudioFile(url, line, chosen);
+  return speakWithSynth(line, chosen);
+}
+
+function speak(text, kind = 'word', wordId = null) {
+  return speakLine(text, { kind, wordId });
 }
 
 // 일부 브라우저는 음성 목록을 늦게 채운다 — 준비되면 다시 읽어 둔다.
