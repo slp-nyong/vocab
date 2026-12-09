@@ -1670,12 +1670,13 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   font-size: 12.5px;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 1.5px solid var(--line-strong);
-  background: #f1efec;
-  color: var(--ink-mute);
+  border: 1.5px solid #f2c3d2;
+  background: #fff;
+  color: var(--brand-deep);
   flex: none;
+  box-shadow: var(--shadow-sm);
 }
-.scene-name-quick:hover { border-color: #cfbdaa; }
+.scene-name-quick:hover { border-color: var(--brand); background: var(--brand-soft); }
 .scene-name-quick.is-on { background: var(--mint-soft); border-color: #b9e2da; color: #1f7f73; }
 
 .scene-stage-wrap {
