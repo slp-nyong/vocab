@@ -2202,7 +2202,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 /* 손가락으로만 쓰는 기기(아이패드·아이폰) — 핸들과 × 를 크게 잡는다 */
 @media (pointer: coarse) {
-  .scene-handle { width: 18px; height: 18px; }
+  .scene-handle { width: 16px; height: 16px; }
   .scene-handle::after { inset: -10px; }
   .scene-obj-del { width: 30px; height: 30px; font-size: 19px; margin-bottom: 11px; }
   .scene-obj-frame.flip-toolbar .scene-obj-del { margin-top: 11px; }
