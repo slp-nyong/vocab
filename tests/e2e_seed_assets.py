@@ -193,6 +193,27 @@ def main():
         check("가족 7종 모두 새 그림", all(fam_urls) and len(set(fam_urls)) == 7, str(fam_urls))
         check("가족 7종 파일명", all(v["default"]["dataUrl"].startswith("assets/art/ny_") for v in fam.values()),
               str({k: v["default"]["dataUrl"] for k, v in fam.items()}))
+
+        # 2026-12-10: 성인 4명 실내 기본 = 승인된 흰 양말본(무손실 WebP) — 서버 그림을 승인 PNG 와 픽셀 비교
+        import io
+        import urllib.request
+        from PIL import Image, ImageChops
+        slugs = {"엄마": "mom", "아빠": "dad", "할머니": "grandma", "할아버지": "grandpa"}
+        socks_bad, outdoor_bad = {}, []
+        for name, slug in slugs.items():
+            got = Image.open(io.BytesIO(urllib.request.urlopen(
+                base + f"assets/art/ny_{slug}.webp?v={ART_V}", timeout=20).read())).convert("RGBA")
+            ref = Image.open(ROOT / "wip" / "fix_family_socks_1210" / f"ny_{slug}_socks.png").convert("RGBA")
+            if got.size != ref.size or ImageChops.difference(got, ref).getbbox() is not None:
+                socks_bad[name] = got.size
+            try:
+                r = urllib.request.urlopen(base + f"assets/art/ny_{slug}_outdoor.webp", timeout=20)
+                if r.status != 200 or len(r.read()) < 1000:
+                    outdoor_bad.append(slug)
+            except Exception as e:  # noqa: BLE001
+                outdoor_bad.append(f"{slug}:{e}")
+        check("성인 4명 실내 기본 = 흰 양말 승인본(픽셀 동일)", not socks_bad, str(socks_bad))
+        check("야외용 신발 버전 4장 보관(HTTP 200)", not outdoor_bad, str(outdoor_bad))
         new_items = db_state["sample"]["newItems"]
         check("새 어휘 10종 모두 그림(인덕션은 정면형)", all(new_items.values()) and all(("/ny_" in v or "/front_" in v) for v in new_items.values()), str(new_items))
         fridge = db_state["sample"]["fridge"]
