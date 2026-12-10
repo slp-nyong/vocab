@@ -9,10 +9,10 @@ import {
 import {
   store, defaultImageUrl, stateImageUrl,
   loadSavedScenes, saveSavedScene, deleteSavedScene, getSceneSettings, saveSceneSettings,
-} from './db.js?v=9';
+} from './db.js?v=10';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=9';
+import { speakLine, stopSpeech } from './learn.js?v=10';
 
 /* ------------------------------------------------------------------ */
 /* 상수 · 기본값                                                       */

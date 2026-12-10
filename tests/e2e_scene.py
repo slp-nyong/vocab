@@ -159,14 +159,14 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=9 을 불러옴", "js/app.js?v=9" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=10 을 불러옴", "js/app.js?v=10" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=8" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=8) 없음", not stale, str(stale))
-    check("의자 그림 투명화로 SEED_VERSION·ART_VERSION = 5",
-          "export const SEED_VERSION = 5" in js_sources["seed"] and "export const ART_VERSION = 5" in js_sources["seed"],
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=9" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=9) 없음", not stale, str(stale))
+    check("동작 그림 7종 교체로 SEED_VERSION·ART_VERSION = 6",
+          "export const SEED_VERSION = 6" in js_sources["seed"] and "export const ART_VERSION = 6" in js_sources["seed"],
           [ln for ln in js_sources["seed"].splitlines() if "VERSION = " in ln])
 
     with sync_playwright() as p:
@@ -188,7 +188,7 @@ def main():
         # ---------------------------------------------------------------
         chair = page.evaluate("""async () => {
           const img = new Image();
-          img.src = 'assets/art/front_chair.webp?v=5';
+          img.src = 'assets/art/front_chair.webp?v=6';
           await img.decode();
           const c = document.createElement('canvas');
           c.width = img.naturalWidth; c.height = img.naturalHeight;

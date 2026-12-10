@@ -337,9 +337,11 @@ def main():
         for word, slug in FRONT8.items():
             front_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v={ART_V}"), WIP / "front_items" / f"{word}.png"), 2)
         for word, (slug, _, _) in ADDED11.items():
-            added_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v={ART_V}"), WIP / "added_11" / f"{word}.png"), 2)
+            # 2026-12-10: '앉다' 는 그림 7종 교체(fix_art_1209)로 승인본이 새로 바뀌어 새 승인본과 비교한다.
+            ref = ROOT / "wip" / "fix_art_1209" / f"{word}.png" if word == "앉다" else WIP / "added_11" / f"{word}.png"
+            added_diffs[word] = round(img_mean_diff(fetch(base + f"assets/art/{slug}.webp?v={ART_V}"), ref), 2)
         check("교체 8종 = 정면형 승인 PNG", all(v <= 6 for v in front_diffs.values()), str(front_diffs))
-        check("추가 11종 = 승인 PNG (젓다 소형 냄비 판 포함)", all(v <= 6 for v in added_diffs.values()), str(added_diffs))
+        check("추가 11종 = 승인 PNG (젓다 소형 냄비 판 · 앉다 12/10 새 승인본)", all(v <= 6 for v in added_diffs.values()), str(added_diffs))
 
         # ---------------------------------------------------------------
         # 5. 화면 확인 — 새 어휘 편집기 · 교체 사물 상태
@@ -432,7 +434,7 @@ def main():
                    cards: document.querySelectorAll('.word-card').length,
                    loaded: [...document.querySelectorAll('.word-card img')].filter((i) => i.naturalWidth > 0).length };
         }""")
-        check("새로고침 한 번에 시드 4 · 83어휘 · 88그림 자동 갱신",
+        check(f"새로고침 한 번에 시드 {SEED_V} · 83어휘 · 88그림 자동 갱신",
               after_state["v"] == SEED_V and after_state["words"] == 83 and after_state["assets"] == 88 and after_state["cards"] == 83,
               str({k: after_state[k] for k in ("v", "words", "assets", "cards")}))
         check("갱신 후에도 중복 어휘 0건", not after_state["dup"], str(after_state["dup"]))

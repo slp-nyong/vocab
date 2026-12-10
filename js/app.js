@@ -2,10 +2,10 @@
 // 저장소 초기화 → 화면 이동(탭) → ① 어휘 배움터(Phase 2) · 관리자(공통 DB) · Phase 3~5 안내 화면
 
 import { $, $$, el, esc, toast } from './utils.js';
-import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js?v=9';
-import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js?v=9';
-import { mountLearn, stopSpeech } from './learn.js?v=9';
-import { mountScene, stopSceneSpeech } from './scene.js?v=9';
+import { initDB, store, stats, defaultImageUrl, assetsOfWord } from './db.js?v=10';
+import { mountAdmin, showPanel, refreshAdminCounts } from './admin.js?v=10';
+import { mountLearn, stopSpeech } from './learn.js?v=10';
+import { mountScene, stopSceneSpeech } from './scene.js?v=10';
 import { PHASES, APP_NAME, BRAND_NAME, CONTENTS } from './config.js';
 import { placeholderArt, backgroundDataUrl } from './art.js';
 

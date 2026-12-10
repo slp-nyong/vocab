@@ -4,7 +4,7 @@
 // 모든 자료는 공통 DB(store.words / defaultImageUrl / assetsOfWord / stateLabel)를 그대로 쓴다.
 
 import { $, el, esc, toast, openModal } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=9';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=10';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 

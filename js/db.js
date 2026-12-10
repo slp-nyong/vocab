@@ -3,7 +3,7 @@
 // 모든 데이터는 브라우저(기기) 안에만 저장되며 외부 서버로 보내지 않는다.
 
 import { DB_NAME, DB_VERSION, SCHEMA_VERSION, UNCATEGORIZED } from './config.js';
-import { buildSeed, SEED_VERSION } from './seed.js?v=9';
+import { buildSeed, SEED_VERSION } from './seed.js?v=10';
 
 let dbPromise = null;
 
