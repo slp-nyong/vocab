@@ -2368,12 +2368,15 @@ function checkDirect() {
   try { ok = Boolean(ins.check()); } catch { ok = false; }
   if (!ok) return;
   S.direct.done.push(idx);
+  const areaAt = S.area;
+  const generation = S.direct;
   renderDirect();
   toast('잘했어요! 👏', 'ok', 1600);
   sayLine('잘했어요');
   setTimeout(() => {
-    if (S.mode !== 'direct' || S.area == null) return;
-    if (S.direct.idx !== idx) return;
+    // 그사이 활동을 나가거나 초기화·모드 변경을 했으면 다음 지시로 넘기지 않는다.
+    if (S.mode !== 'direct' || S.area !== areaAt) return;
+    if (S.direct !== generation || S.direct.idx !== idx) return;
     const nextIdx = idx + 1;
     S.direct.idx = nextIdx < list.length ? nextIdx : list.length;
     renderDirect();
