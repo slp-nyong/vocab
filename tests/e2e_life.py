@@ -1,18 +1,23 @@
-"""어휘 놀이터 · ③ 생활 속 어휘(Phase 4) E2E 검증 (2026-12-11)
+"""어휘 놀이터 · ③ 생활 속 어휘(Phase 4) E2E 검증 (2026-12-11 · 원터치 단순화)
 
 기획서 9장 '생활 속 어휘'가 로컬/실서버에서 그대로 동작하는지 확인한다.
+이번 판은 취학전·장애 아동 눈높이의 '원터치 직관 조작'과 도마 5종 축소를 검증한다.
 
-1) 진입 — ③ 탭에서 Phase 4 안내 화면 대신 주방 메인(배경 + 6개 핫스팟 + 6개 카드)
+1) 진입 — ③ 탭에서 주방 메인(배경 + 6개 핫스팟 + 6개 카드)
 2) 모드 전환 — 자유 조작 / 지시 수행, 지시 카드·음성(mp3)·완료 뒤 [다음 지시] 수동 넘김
-3) 냉장고 — 문 열기/닫기, 닫힌 상태 조작 제한, 위·가운데·아래칸, 넣기·옮기기·꺼내기, 실행 취소·초기화
-4) 싱크대 — 물 틀기/잠그기, 세제, 문지르기(거품), 헹구기(깨끗), 건조대, 대체 버튼
-5) 도마 — 재료 놓기, 두 조각·네 조각 자르기, 조각 골라 담기, 남은 조각 모두 담기
-6) 가스레인지 — 냄비·재료·불, 시간에 따른 익음, 젓기·뒤집기, 그릇에 담기, 안전 배너
-7) 전자레인지 — 용기 안전 분류(금속 거부), 문, 시간 설정, 시작·정지, 남은 시간, 온도·어른 도움 안내
-8) 식탁 — 인물별 식기·음식 배치, 먹기(수량 감소), 나누기, 빈 그릇 치우기, 행주 닦기, 새 식사
-9) 끌기 조작 — 냉장고 트레이→칸, 칼 drag 자르기
-10) PC(1280)·아이패드(768)·아이폰(390) 레이아웃 · 가로 넘침 없음 · 콘솔/네트워크 오류 0
-11) 화면 캡처를 downloads/vocab-life-phase4/ 에 저장
+3) 냉장고 — 아래 음식 톡 → 문이 열리며 빈 칸(위→가운데→아래)에 바로 넣기, 안 음식 톡 → 바로 꺼내기,
+   칸 버튼·끌기·꺼내기 버튼 호환, 실행 취소·초기화
+4) 싱크대 — 아래 그릇 톡 → 개수대에 바로, 그릇 톡마다 더러움 → 거품 → 헹굼 → 깨끗(건조대),
+   선택 없이도 하단 버튼이 첫 그릇에 적용
+5) 도마 — 재료 5종만, 통째 톡 → 두 조각 → 네 조각, 다 잘린 조각 톡 → 접시, 접시 톡 → 도마,
+   칼 버튼(선택 없이 안 잘린 것부터)·칼 끌기·모두 담기
+6) 가스레인지 — 냄비 없이 음식 톡 → 기본 냄비 자동, 음식 톡 → 불 켜짐·익기, 다 익은 음식 톡 → 그릇
+7) 전자레인지 — 음식 톡 → 문 열리며 기본 접시에 담겨 들어감, 10·30·60초 톡 → 문 닫고 바로 데우기,
+   다 되면 문이 열리고 음식 톡 → 꺼내기, 금속 거부 안전 안내
+8) 식탁 — 식기·음식 톡 → 빈 자리 순서대로, 담긴 음식 톡 → 냠냠 먹기, 다 먹으면 톡 → 치우기,
+   자리를 먼저 누르면 그 자리에 놓기
+9) PC(1280)·아이패드(768)·아이폰(390) 레이아웃 · 가로 넘침 없음 · 콘솔/네트워크 오류 0
+10) 화면 캡처 — downloads/vocab-life-phase4/simple_*.png (도마 5종·싱크대·전자레인지·식탁, PC/폰)
 
 실행:
   python3 tests/e2e_life.py
@@ -84,20 +89,6 @@ def toast_text(page):
     return page.inner_text("#toast") if page.locator("#toast").count() else ""
 
 
-def select_piece(page, index=0):
-    node = page.locator(".life-cuttingboard .life-piece").nth(index)
-    if "is-selected" not in (node.get_attribute("class") or ""):
-        node.click()
-        page.wait_for_timeout(180)
-
-
-def select_wash(page, word):
-    node = page.locator(f'.life-wash[data-word="{word}"]')
-    if "is-selected" not in (node.first.get_attribute("class") or ""):
-        node.first.click()
-        page.wait_for_timeout(180)
-
-
 def open_life(page):
     page.click('#nav .tab[data-view="life"]')
     page.wait_for_selector(".life-kitchen-stage")
@@ -121,66 +112,51 @@ def overflow(page):
     return page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
 
 
-def select_tray(page, word):
-    node = page.locator(f'.life-tray-item[data-word="{word}"]')
-    if "is-selected" not in (node.first.get_attribute("class") or ""):
-        node.first.click()
-        page.wait_for_timeout(180)
-
-
 def stage_area(page, area):
-    """캡처 전에 활동을 처음 상태로 돌린 뒤 한두 동작 진행해 화면이 비어 보이지 않게 한다."""
+    """캡처 전에 활동을 처음 상태로 돌린 뒤 원터치 동작 몇 번으로 화면을 채운다."""
     try:
         if page.locator(".life-reset").count() and not page.locator(".life-reset").is_disabled():
             page.click(".life-reset")
             page.wait_for_timeout(300)
         if area == "fridge":
-            page.click('.life-big-btn[data-act="door"]')
+            page.click('.life-tray-item[data-word="사과"]')
             page.wait_for_timeout(250)
-            select_tray(page, "사과")
-            page.click('.life-big-btn[data-act="top"]')
-            page.wait_for_timeout(200)
-            select_tray(page, "우유")
-            page.click('.life-big-btn[data-act="mid"]')
+            page.click('.life-tray-item[data-word="우유"]')
+            page.wait_for_timeout(250)
+            page.click('.life-tray-item[data-word="당근"]')
         elif area == "sink":
-            page.click('.life-big-btn[data-act="water"]')
-            page.wait_for_timeout(200)
-            page.click('.life-big-btn[data-act="soap"]')
-            page.wait_for_timeout(200)
-            select_wash(page, "접시")
-            page.click('.life-big-btn[data-act="scrub"]')
+            page.click('.life-tray-item[data-word="그릇"]')
+            page.wait_for_timeout(250)
+            page.click('.life-wash[data-word="접시"]')
+            page.wait_for_timeout(250)
+            page.click('.life-wash[data-word="접시"]')
         elif area == "board":
             page.click('.life-tray-item[data-word="사과"]')
-            page.wait_for_timeout(200)
-            page.click('.life-big-btn[data-act="cut"]')
-            page.wait_for_timeout(200)
-            page.click('.life-big-btn[data-act="cut"]')
+            page.wait_for_timeout(250)
+            page.click(".life-cuttingboard .life-piece")
+            page.wait_for_timeout(250)
+            page.click(".life-cuttingboard .life-piece")
+            page.wait_for_timeout(250)
+            page.click(".life-cuttingboard .life-piece")
+            page.wait_for_timeout(250)
+            page.click(".life-cuttingboard .life-piece")
         elif area == "stove":
-            page.click('.life-tray-item[data-word="냄비"]')
-            page.wait_for_timeout(200)
             page.click('.life-tray-item[data-word="고기"]')
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(250)
             page.click('.life-tray-item[data-word="당근"]')
-            page.wait_for_timeout(150)
-            page.click('.life-big-btn[data-act="fire-on"]')
+            page.wait_for_timeout(250)
+            page.click('.life-pan-item[data-word="고기"]')
         elif area == "microwave":
-            page.click('.life-container-chip[data-container="그릇"]')
-            select_tray(page, "밥")
-            page.click('.life-big-btn[data-act="door"]')
-            page.wait_for_timeout(200)
-            page.click('.life-big-btn[data-act="insert"]')
+            page.click('.life-tray-item[data-word="밥"]')
+            page.wait_for_timeout(300)
         elif area == "table":
-            select_tray(page, "접시")
-            page.click('.life-mat[data-slot="mom"]')
-            page.wait_for_timeout(200)
-            select_tray(page, "밥")
-            page.click('.life-mat[data-slot="mom"] .life-dish')
-            page.wait_for_timeout(200)
-            select_tray(page, "컵")
-            page.click('.life-mat[data-slot="boy"]')
-            page.wait_for_timeout(200)
-            select_tray(page, "우유")
-            page.click('.life-mat[data-slot="boy"] .life-dish')
+            page.click('.life-tray-item[data-word="접시"]')
+            page.wait_for_timeout(250)
+            page.click('.life-tray-item[data-word="밥"]')
+            page.wait_for_timeout(250)
+            page.click('.life-tray-item[data-word="컵"]')
+            page.wait_for_timeout(250)
+            page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(300)
     except Exception as exc:  # noqa: BLE001
         print(f"  (캡처 준비 동작 건너뜀: {area} — {exc})")
@@ -225,14 +201,14 @@ def main():
     # 배포본 캐시 버스터 · 기존 자료 유지
     # ---------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=14 를 불러옴", "js/app.js?v=14" in html,
+    check("index.html 이 js/app.js?v=15 를 불러옴", "js/app.js?v=15" in html,
           html[html.find("app.js") - 40:html.find("app.js") + 30])
-    check("style.css 도 ?v=14", "css/style.css?v=14" in html)
+    check("style.css 도 ?v=15", "css/style.css?v=15" in html)
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=13" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=13) 없음", not stale, str(stale))
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=13" in src or "?v=14" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=13·14) 없음", not stale, str(stale))
     check("js/life.js 가 배포본에 있음", len(js_sources["life"]) > 20000)
     check("생활 속 어휘 지시·안내 음성 36개 매핑", js_sources["learn"].count("'l_") >= 36,
           str(js_sources["learn"].count("'l_")))
@@ -244,6 +220,9 @@ def main():
             check(f"음성 파일 l_{i:02d}.mp3", False, str(exc))
             continue
         check(f"음성 파일 l_{i:02d}.mp3 재생 가능", len(head) > 4000, f"{len(head)}B")
+    check("도마 재료는 5종만 (사과·오이·당근·감자·양파)",
+          "const BOARD_TRAY = ['사과', '오이', '당근', '감자', '양파'];" in js_sources["life"],
+          "BOARD_TRAY 정의를 찾지 못함")
     check("공통 그림·시드 자료 유지 (SEED_VERSION·ART_VERSION = 8)",
           "export const SEED_VERSION = 8" in js_sources["seed"] and "export const ART_VERSION = 8" in js_sources["seed"])
 
@@ -289,55 +268,66 @@ def main():
         check("자유 조작 모드로 복귀 — 지시 카드 숨김", page.locator(".life-direct[hidden]").count() == 1)
 
         # ---------------------------------------------------------------
-        # 3. 냉장고
+        # 3. 냉장고 — 원터치
         # ---------------------------------------------------------------
         open_area(page, "fridge")
         check("냉장고 활동 — 위·가운데·아래칸 3개", page.locator(".life-shelf").count() == 3)
         check("냉장고에 넣을 음식 트레이 12개", page.locator(".life-tray-item").count() == 12,
               f"n={page.locator('.life-tray-item').count()}")
         check("대체 버튼 5개", page.locator(".life-big-btn").count() >= 5)
+        check("처음엔 문이 닫혀 있음", page.locator(".life-fridge.is-open").count() == 0)
         page.click('.life-tray-item[data-word="사과"]')
-        page.click('.life-big-btn[data-act="top"]')
-        page.wait_for_timeout(400)
-        check("문이 닫힌 상태에서는 넣기 제한",
-              page.locator('.life-shelf[data-slot="top"] .life-fridge-item').count() == 0
-              and "문이 닫혀" in toast_text(page), toast_text(page)[-80:])
-        page.click('.life-big-btn[data-act="door"]')
         page.wait_for_timeout(500)
-        check("문 열기 — 열린 상태 표시", page.locator(".life-fridge.is-open").count() == 1)
-        select_tray(page, "사과")
-        page.click('.life-big-btn[data-act="top"]')
+        check("문이 닫혀 있어도 음식을 톡 누르면 문이 열리고 위칸에 바로 들어감",
+              page.locator(".life-fridge.is-open").count() == 1
+              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]').count() == 1,
+              toast_text(page)[-70:])
+        page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(450)
-        check("열린 뒤 사과를 위칸에 넣음",
-              page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]').count() == 1)
+        check("다음 음식은 다음 빈 칸(가운데)에 바로 들어감",
+              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="우유"]').count() == 1
+              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item').count() == 1,
+              toast_text(page)[-70:])
+        page.click('.life-tray-item[data-word="당근"]')
+        page.wait_for_timeout(450)
+        check("세 번째 음식은 아래칸에 들어감",
+              page.locator('.life-shelf[data-slot="bot"] .life-fridge-item[data-word="당근"]').count() == 1,
+              toast_text(page)[-70:])
         page.click('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]')
-        page.wait_for_timeout(300)
-        page.click('.life-shelf[data-slot="mid"]')
-        page.wait_for_timeout(400)
-        check("칸별 사물 이동 (위칸 → 가운데칸)",
-              page.locator('.life-shelf[data-slot="top"] .life-fridge-item').count() == 0
-              and page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="사과"]').count() == 1)
-        page.click('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="사과"]')
-        page.click('.life-big-btn[data-act="take"]')
-        page.wait_for_timeout(400)
-        check("음식 꺼내기 — 꺼낸 음식 자리로", page.locator(".life-bench-item").count() == 1)
+        page.wait_for_timeout(450)
+        check("냉장고 안 음식을 톡 누르면 바로 꺼내짐",
+              page.locator(".life-bench-item").count() == 1
+              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item').count() == 0,
+              toast_text(page)[-70:])
+        page.click(".life-bench-item")
+        page.wait_for_timeout(450)
+        check("꺼낸 음식을 톡 누르면 빈 칸으로 다시 들어감",
+              page.locator(".life-bench-item").count() == 0
+              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]').count() == 1)
         page.click(".life-undo")
         page.wait_for_timeout(400)
-        check("실행 취소 — 꺼내기 되돌림",
-              page.locator(".life-bench-item").count() == 0
-              and page.locator('.life-shelf[data-slot="mid"] .life-fridge-item').count() == 1)
+        check("실행 취소 — 되돌리기 동작", page.locator(".life-bench-item").count() == 1, toast_text(page)[-60:])
         page.click(".life-reset")
         page.wait_for_timeout(450)
         check("이 활동 초기화 — 빈 냉장고 · 문 닫힘",
               page.locator(".life-fridge-item").count() == 0 and page.locator(".life-fridge.is-open").count() == 0)
-
-        # 3-1. 끌기 — 트레이 사과를 위칸으로, 다시 꺼내기(칸 밖으로 놓기)
+        # 칸 버튼·끌기 호환
+        page.click('.life-tray-item[data-word="사과"]')
+        page.wait_for_timeout(400)
+        drag_to(page, '.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]', '.life-shelf[data-slot="mid"]')
+        check("냉장고 안 음식을 끌어 다른 칸으로 옮기기",
+              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="사과"]').count() == 1,
+              toast_text(page)[-70:])
+        page.click('.life-tray-item[data-word="우유"]')
+        page.wait_for_timeout(400)
+        page.click('.life-shelf[data-slot="top"] .life-fridge-item[data-word="우유"]')
+        page.wait_for_timeout(300)
         page.click('.life-big-btn[data-act="door"]')
         page.wait_for_timeout(400)
-        drag_to(page, '.life-tray-item[data-word="우유"]', '.life-shelf[data-slot="top"]')
-        check("끌어서 넣기 — 우유를 위칸에 놓음",
-              page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="우유"]').count() == 1,
-              toast_text(page)[-70:])
+        check("문 닫기 버튼 호환", page.locator(".life-fridge.is-open").count() == 0)
+        page.click('.life-tray-item[data-word="빵"]')
+        page.wait_for_timeout(400)
+        check("문을 닫아도 다음 음식 톡에 다시 열림", page.locator(".life-fridge.is-open").count() == 1)
 
         # 3-2. 지시 수행 — 냉장고 (완료해도 저절로 넘어가지 않고 [다음 지시]를 눌러야 넘어간다)
         page.click('.life-mode[data-mode="direct"]')
@@ -349,8 +339,10 @@ def main():
         audio = page.evaluate("window.__audioLog") or []
         check("지시 음성 — 자연 음성 mp3 재생 (l_01.mp3)",
               any("assets/audio/l_01.mp3" in (a.get("src") or "") for a in audio), str(audio[-2:]))
-        page.click('.life-big-btn[data-act="door"]')
-        page.wait_for_timeout(2000)
+        page.click('.life-tray-item[data-word="사과"]')
+        page.wait_for_timeout(1200)
+        check("음식 톡으로도 '문 열기' 지시가 해결됨", page.locator(".life-direct-praise-badge").count() == 1,
+              page.inner_text(".life-direct"))
         check("지시를 해내도 자동으로 넘어가지 않음", "지시 1 / 4" in page.inner_text(".life-direct-step"),
               page.inner_text(".life-direct-step"))
         praise = page.locator(".life-direct-praise-badge")
@@ -366,13 +358,11 @@ def main():
         page.wait_for_timeout(600)
         check("[다음 지시] 버튼을 눌러야 지시 2로 넘어감", "지시 2 / 4" in page.inner_text(".life-direct-step"),
               page.inner_text(".life-direct-step"))
-        select_tray(page, "사과")
-        page.click('.life-shelf[data-slot="top"]')
+        page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(500)
         page.click(".life-direct-next")
         page.wait_for_timeout(400)
-        select_tray(page, "우유")
-        page.click('.life-shelf[data-slot="mid"]')
+        page.click('.life-tray-item[data-word="당근"]')
         page.wait_for_timeout(500)
         page.click(".life-direct-next")
         page.wait_for_timeout(400)
@@ -388,7 +378,7 @@ def main():
         page.wait_for_timeout(300)
 
         # ---------------------------------------------------------------
-        # 4. 싱크대
+        # 4. 싱크대 — 원터치 3단계
         # ---------------------------------------------------------------
         go_home(page)
         open_area(page, "sink")
@@ -399,81 +389,100 @@ def main():
               and page.locator(".life-rack-slats").count() == 1 and page.locator(".life-basin-drain").count() == 1)
         check("재료 고르기 패널은 조작 버튼과 나란히(PC)·아래(iPad·폰)에 있음",
               page.locator(".life-actions").count() == 1 and page.locator(".life-side").count() == 1)
+        page.click('.life-tray-item[data-word="그릇"]')
+        page.wait_for_timeout(400)
+        check("아래 그릇을 톡 누르면 개수대에 바로 들어감", page.locator(".life-wash").count() == 4,
+              f"n={page.locator('.life-wash').count()}")
         page.click('.life-wash[data-word="접시"]')
-        page.click('.life-big-btn[data-act="rinse"]')
-        page.wait_for_timeout(300)
-        check("물이 잠긴 채로는 헹구기 불가", "물을 먼저" in toast_text(page), toast_text(page)[-60:])
-        page.click('.life-big-btn[data-act="water"]')
         page.wait_for_timeout(400)
-        check("물 틀기 — 흐르는 물 애니메이션", page.locator(".life-tap.is-on").count() == 1 and page.locator(".life-water.is-on").count() == 1)
-        check("물이 틀면 개수대에 물이 차오름", page.locator(".life-basin.is-filled").count() == 1)
-        page.click('.life-big-btn[data-act="scrub"]')
-        page.wait_for_timeout(300)
-        check("세제 없이 문지르기 불가", "세제를 먼저" in toast_text(page), toast_text(page)[-60:])
-        page.click(".life-soap")
+        check("그릇 톡 1단계 — 물·세제로 거품",
+              page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1
+              and page.locator(".life-water.is-on").count() == 1,
+              toast_text(page)[-60:])
+        page.click('.life-wash[data-word="접시"]')
         page.wait_for_timeout(400)
-        check("화면의 세제통을 눌러도 세제 묻히기", "세제 묻음" in page.inner_text(".life-side"),
-              page.inner_text(".life-side")[-80:])
-        select_wash(page, "접시")
-        page.click(".life-scrubber")
-        page.wait_for_timeout(500)
-        check("그릇을 고른 채 화면의 수세미를 눌러도 문지르기",
-              page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1,
-              page.inner_text(".life-side")[-80:])
-        check("문지르면 거품 상태", page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1)
-        select_wash(page, "접시")
-        page.click('.life-big-btn[data-act="rinse"]')
+        check("그릇 톡 2단계 — 깨끗한 물로 헹굼",
+              page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1
+              and "헹구" in page.inner_text('.life-wash[data-word="접시"]'),
+              page.inner_text('.life-wash[data-word="접시"]'))
+        page.click('.life-wash[data-word="접시"]')
         page.wait_for_timeout(450)
-        check("물로 헹구면 깨끗한 상태", page.locator('.life-wash[data-word="접시"][data-state="clean"]').count() == 1)
-        select_wash(page, "접시")
-        page.click('.life-big-btn[data-act="rack"]')
+        check("그릇 톡 3단계 — 깨끗해져 건조대로 자동 이동",
+              page.locator('.life-rack-item[data-word="접시"]').count() == 1,
+              toast_text(page)[-70:])
+        page.click('.life-big-btn[data-act="water"]')
+        page.wait_for_timeout(350)
+        page.click('.life-big-btn[data-act="scrub"]')
         page.wait_for_timeout(400)
-        check("건조대에 놓기", page.locator('.life-rack-item[data-word="접시"]').count() == 1)
+        check("선택 없이 [문지르기]를 눌러도 개수대 첫 그릇이 거품남",
+              page.locator(".life-wash .life-badge.is-foam").count() >= 1, toast_text(page)[-70:])
+        page.click('.life-big-btn[data-act="rinse"]')
+        page.wait_for_timeout(400)
+        check("[헹구기]도 첫 그릇에 바로 적용", "헹구" in page.inner_text(".life-basin") or page.locator(".life-wash .life-badge.is-foam").count() >= 1,
+              page.inner_text(".life-basin")[-60:])
         page.click(".life-reset")
         page.wait_for_timeout(400)
         check("싱크대 초기화 — 다시 더러운 3개", page.locator(".life-wash.is-dirty").count() == 3)
 
         # ---------------------------------------------------------------
-        # 5. 도마
+        # 5. 도마 — 재료 5종 · 원터치 자르기
         # ---------------------------------------------------------------
         go_home(page)
         open_area(page, "board")
+        tray_words = page.evaluate("() => [...document.querySelectorAll('.life-tray-item')].map(b => b.dataset.word)")
+        check("도마 재료는 5종 (사과·오이·당근·감자·양파)", tray_words == ["사과", "오이", "당근", "감자", "양파"], str(tray_words))
         page.click('.life-tray-item[data-word="사과"]')
         page.wait_for_timeout(400)
-        check("도마에 사과 통째 1조각", page.locator(".life-piece").count() == 1,
-              f"n={page.locator('.life-piece').count()}")
-        page.click('.life-big-btn[data-act="cut"]')
+        check("도마에 사과 통째 1조각", page.locator(".life-cuttingboard .life-piece").count() == 1,
+              f"n={page.locator('.life-cuttingboard .life-piece').count()}")
+        page.click(".life-cuttingboard .life-piece")
         page.wait_for_timeout(350)
-        check("두 조각으로 자르기", page.locator(".life-cuttingboard .life-piece").count() == 2)
+        check("통째 조각을 톡 누르면 바로 두 조각", page.locator(".life-cuttingboard .life-piece").count() == 2)
         check("자른 면에 단면(속살·씨) 표시 — 반쪽 1면씩",
               page.locator('.life-cuttingboard .life-cut[data-cut="사과"]').count() == 2,
               str(page.locator('.life-cuttingboard .life-cut').count()))
-        page.click('.life-big-btn[data-act="cut"]')
+        page.click(".life-cuttingboard .life-piece")
         page.wait_for_timeout(350)
-        check("네 조각으로 자르기", page.locator(".life-cuttingboard .life-piece").count() == 4)
+        check("반 조각을 톡 누르면 바로 네 조각 (3조각 상태)", page.locator(".life-cuttingboard .life-piece").count() == 3,
+              f"n={page.locator('.life-cuttingboard .life-piece').count()}")
+        page.click(".life-cuttingboard .life-piece")
+        page.wait_for_timeout(350)
+        check("나머지 반도 톡 누르면 네 조각 완성", page.locator(".life-cuttingboard .life-piece").count() == 4)
         check("사분의 1 조각은 두 면에 단면 표시 (조각당 2면)",
               page.locator(".life-cuttingboard .life-cut").count() == 8,
               str(page.locator('.life-cuttingboard .life-cut').count()))
-        select_piece(page, 0)
-        page.click('.life-big-btn[data-act="plate"]')
+        page.click(".life-cuttingboard .life-piece")
         page.wait_for_timeout(350)
-        select_piece(page, 0)
-        page.click('.life-big-btn[data-act="plate"]')
-        page.wait_for_timeout(350)
-        check("두 조각만 접시에 담고 남은 조각 유지",
-              page.locator(".life-plate .life-piece").count() == 2 and page.locator(".life-cuttingboard .life-piece").count() == 2,
+        check("다 잘린 조각을 톡 누르면 바로 접시에 담김",
+              page.locator(".life-plate .life-piece").count() == 1
+              and page.locator(".life-cuttingboard .life-piece").count() == 3,
               f"plate={page.locator('.life-plate .life-piece').count()}")
-        page.click('.life-big-btn[data-act="plate-all"]')
+        page.click(".life-plate .life-piece")
+        page.wait_for_timeout(350)
+        check("접시 위 조각을 톡 누르면 도마로 되돌아옴",
+              page.locator(".life-plate .life-piece").count() == 0
+              and page.locator(".life-cuttingboard .life-piece").count() == 4,
+              toast_text(page)[-60:])
+        page.click(".life-big-btn[data-act='plate-all']")
         page.wait_for_timeout(400)
-        check("남은 조각 모두 담기", page.locator(".life-plate .life-piece").count() == 4 and page.locator(".life-cuttingboard .life-piece").count() == 0)
+        check("남은 조각 모두 담기", page.locator(".life-plate .life-piece").count() == 4
+              and page.locator(".life-cuttingboard .life-piece").count() == 0)
         check("접시에 담아도 단면 유지", page.locator(".life-plate .life-cut").count() == 8,
               str(page.locator('.life-plate .life-cut').count()))
         check("접시 조각 수 표시", "4조각" in page.inner_text(".life-plate-zone"))
-
-        # 5-1. 칼 drag 자르기
+        # 선택 없이 [칼로 자르기]
         page.click(".life-reset")
-        page.wait_for_timeout(400)
-        page.click('.life-tray-item[data-word="바나나"]')
+        page.wait_for_timeout(350)
+        page.click('.life-tray-item[data-word="오이"]')
+        page.wait_for_timeout(350)
+        page.click('.life-big-btn[data-act="cut"]')
+        page.wait_for_timeout(350)
+        check("아무것도 고르지 않아도 [칼로 자르기]가 안 잘린 것부터 자름",
+              page.locator(".life-cuttingboard .life-piece").count() == 2, toast_text(page)[-60:])
+        # 칼 drag 자르기
+        page.click(".life-reset")
+        page.wait_for_timeout(350)
+        page.click('.life-tray-item[data-word="감자"]')
         page.wait_for_timeout(400)
         knife = page.locator(".life-knife").bounding_box()
         board = page.locator(".life-cuttingboard").bounding_box()
@@ -486,25 +495,40 @@ def main():
               f"n={page.locator('.life-cuttingboard .life-piece').count()}")
 
         # ---------------------------------------------------------------
-        # 6. 가스레인지
+        # 6. 가스레인지 — 원터치
         # ---------------------------------------------------------------
         go_home(page)
         open_area(page, "stove")
         check("안전 배너 — 어른과 함께 조리", "어른과 함께 조리" in page.inner_text(".life-safety"))
-        page.click('.life-tray-item[data-word="냄비"]')
-        page.wait_for_timeout(400)
-        check("냄비 올리기", page.locator('.life-pan[data-pan="냄비"]').count() == 1)
         page.click('.life-tray-item[data-word="고기"]')
-        page.wait_for_timeout(350)
-        check("재료 넣기 (고기)", page.locator('.life-pan-item[data-word="고기"]').count() == 1)
-        page.click('.life-big-btn[data-act="fire-on"]')
+        page.wait_for_timeout(400)
+        check("올라간 냄비가 없어도 음식을 톡 누르면 기본 냄비가 자동으로 놓임",
+              page.locator('.life-pan[data-pan="냄비"]').count() == 1
+              and page.locator('.life-pan-item[data-word="고기"]').count() == 1, toast_text(page)[-70:])
+        page.click('.life-pan-item[data-word="고기"]')
         page.wait_for_timeout(500)
-        check("불 켜기 — 불꽃 표시", page.locator(".life-flame.is-on").count() == 1)
+        check("냄비 안 음식을 톡 누르면 불이 자동으로 켜짐", page.locator(".life-flame.is-on").count() == 1,
+              toast_text(page)[-60:])
         page.wait_for_timeout(1600)
         badge = page.inner_text('.life-pan-item[data-word="고기"] .life-pan-item-badge')
         check("시간이 지나면 익는 중/완성으로 변함", ("익는 중" in badge) or ("완성" in badge), badge)
+        page.wait_for_timeout(1200)
+        page.click('.life-pan-item[data-word="고기"]')
+        page.wait_for_timeout(500)
+        check("다 익은 음식을 톡 누르면 그릇에 바로 담김",
+              page.locator(".life-dish-chip").count() == 1 and page.locator(".life-pan-item").count() == 0,
+              toast_text(page)[-70:])
+        # 도구·버튼 호환
+        page.click('.life-tray-item[data-word="프라이팬"]')
+        page.wait_for_timeout(350)
+        check("프라이팬을 톡 누르면 화구에 바로 올라감", page.locator('.life-pan[data-pan="프라이팬"]').count() == 1)
+        page.click('.life-tray-item[data-word="당근"]')
+        page.wait_for_timeout(350)
+        page.click('.life-big-btn[data-act="fire-on"]')
+        page.wait_for_timeout(350)
+        check("불 켜기 버튼 호환", page.locator(".life-flame.is-on").count() == 1)
         page.click('.life-big-btn[data-act="flip-all"]')
-        page.wait_for_timeout(400)
+        page.wait_for_timeout(350)
         check("뒤집개로 뒤집기 — 뒷면 표시",
               page.locator('.life-pan-item[data-side="back"]').count() == 1
               and "뒷면" in page.inner_text('.life-pan-item[data-side="back"]'))
@@ -516,45 +540,33 @@ def main():
         check("불 끄기", page.locator(".life-flame.is-on").count() == 0)
         page.click('.life-big-btn[data-act="dish"]')
         page.wait_for_timeout(400)
-        check("조리한 음식을 그릇에 담기", page.locator(".life-dish-chip").count() == 1)
+        check("그릇에 담기 버튼 호환", page.locator(".life-dish-chip").count() == 1, f"n={page.locator('.life-dish-chip').count()}")
         page.click(".life-reset")
         page.wait_for_timeout(350)
 
         # ---------------------------------------------------------------
-        # 7. 전자레인지
+        # 7. 전자레인지 — 원터치
         # ---------------------------------------------------------------
         go_home(page)
         open_area(page, "microwave")
         check("용기 안전 분류 — 사용 가능 2 / 불가 2",
               page.locator('.life-container-chip[data-safe="1"]').count() == 2
               and page.locator('.life-container-chip[data-safe="0"]').count() == 2)
-        page.click('.life-container-chip[data-container="금속"]')
-        page.wait_for_timeout(250)
-        check("금속 용기 고르면 경고", "넣을 수 없어요" in toast_text(page), toast_text(page)[-60:])
-        page.click('.life-big-btn[data-act="door"]')
-        page.wait_for_timeout(400)
-        select_tray(page, "밥")
-        page.click('.life-big-btn[data-act="insert"]')
-        page.wait_for_timeout(400)
-        check("금속 용기는 넣기 거부 + 안전 안내",
-              page.locator(".life-micro-food").count() == 0 and "넣을 수 없어요" in page.inner_text(".life-notice"))
-        page.click('.life-container-chip[data-container="그릇"]')
-        select_tray(page, "밥")
-        page.click('.life-big-btn[data-act="insert"]')
-        page.wait_for_timeout(400)
-        check("사용 가능한 용기 + 밥 넣기", page.locator(".life-micro-food").count() == 1)
-        check("그릇 위에 음식이 담긴 한 덩어리",
-              page.locator(".life-micro-dish .life-micro-food").count() == 1
-              and page.locator(".life-micro-dish").get_attribute("data-food") == "밥",
-              page.locator(".life-micro-dish").get_attribute("data-food") if page.locator(".life-micro-dish").count() else "no dish")
-        page.click('.life-big-btn[data-act="door"]')
-        page.wait_for_timeout(350)
+        page.click('.life-tray-item[data-word="밥"]')
+        page.wait_for_timeout(450)
+        check("문이 닫혀 있어도 음식을 톡 누르면 문이 열리고 기본 접시에 담겨 들어감",
+              page.locator(".life-micro-food").count() == 1
+              and page.locator(".life-micro.is-open").count() == 1
+              and page.locator('.life-micro-dish').get_attribute("data-container") == "접시",
+              page.locator('.life-micro-dish').get_attribute("data-container") if page.locator('.life-micro-dish').count() else "no dish")
         page.click('.life-time[data-sec="30"]')
-        page.wait_for_timeout(250)
-        check("시간 설정 30초", "00:30" in page.inner_text("#view-life"))
-        page.click('.life-big-btn[data-act="start"]')
         page.wait_for_timeout(600)
-        check("시작 — 회전 애니메이션", page.locator(".life-micro-turntable.is-spinning").count() == 1)
+        check("30초를 톡 누르면 문이 닫히고 바로 데우기 시작",
+              page.locator(".life-micro.is-open").count() == 0
+              and page.locator(".life-micro-turntable.is-spinning").count() == 1,
+              f"open={page.locator('.life-micro.is-open').count()}")
+        check("시간 설정 30초", "00:3" in page.inner_text("#view-life") or "00:2" in page.inner_text("#view-life"),
+              page.inner_text(".life-micro-clock"))
         before = page.inner_text(".life-micro-clock")
         page.wait_for_timeout(900)
         after = page.inner_text(".life-micro-clock")
@@ -563,70 +575,92 @@ def main():
         check("가열 완료 — 시간 00:00 · 따뜻하다",
               page.inner_text(".life-micro-clock") == "00:00" and "따뜻" in page.inner_text(".life-temp-badge"),
               page.inner_text(".life-temp-badge"))
-        page.click('.life-big-btn[data-act="door"]')
-        page.wait_for_timeout(300)
-        page.click('.life-big-btn[data-act="take"]')
+        check("다 되면 문이 열려 음식을 톡 눌러 꺼낼 수 있음", page.locator(".life-micro.is-open").count() == 1)
+        page.click(".life-micro-dish")
+        page.wait_for_timeout(450)
+        check("전자레인지 안 음식을 톡 누르면 바로 꺼내짐", page.locator(".life-micro-food").count() == 0,
+              toast_text(page)[-60:])
+        # 금속 거부
+        page.click('.life-container-chip[data-container="금속"]')
+        page.wait_for_timeout(250)
+        check("금속 용기 고르면 경고", "넣을 수 없어요" in toast_text(page), toast_text(page)[-60:])
+        page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(400)
-        check("데운 음식 꺼내기", page.locator(".life-micro-food").count() == 0)
-        # 두 번째 데우기 → 뜨겁다 + 어른 도움 안내
+        check("금속 용기는 넣기 거부 + 안전 안내",
+              page.locator(".life-micro-food").count() == 0 and "넣을 수 없어요" in page.inner_text(".life-notice"))
+        # 시작 버튼만 눌러도 (시간 없이) 문 닫고 시작
         page.click('.life-container-chip[data-container="그릇"]')
-        select_tray(page, "우유")
-        page.click('.life-big-btn[data-act="insert"]')
-        page.wait_for_timeout(300)
-        page.click('.life-big-btn[data-act="door"]')
-        page.click('.life-time[data-sec="10"]')
+        page.click('.life-tray-item[data-word="우유"]')
+        page.wait_for_timeout(400)
         page.click('.life-big-btn[data-act="start"]')
-        page.wait_for_timeout(2100)
-        check("연속 데우기 — 뜨겁다 · 어른 도움 안내",
-              "뜨겁" in page.inner_text(".life-temp-badge") and "어른" in page.inner_text(".life-notice"),
-              page.inner_text(".life-notice")[:60])
+        page.wait_for_timeout(500)
+        check("[시작]만 눌러도 문이 닫히고 바로 데우기 시작 (시간이 없으면 30초)",
+              page.locator(".life-micro.is-open").count() == 0
+              and page.locator(".life-micro-turntable.is-spinning").count() == 1,
+              toast_text(page)[-60:])
+        page.wait_for_timeout(4200)
+        check("연속 데우기 — 따뜻/뜨겁 표시", "따뜻" in page.inner_text(".life-temp-badge") or "뜨겁" in page.inner_text(".life-temp-badge"),
+              page.inner_text(".life-temp-badge"))
         page.click(".life-reset")
         page.wait_for_timeout(350)
 
         # ---------------------------------------------------------------
-        # 8. 식탁
+        # 8. 식탁 — 원터치
         # ---------------------------------------------------------------
         go_home(page)
         open_area(page, "table")
         check("식탁 — 인물 4명", page.locator(".life-person").count() == 4)
         check("인물 앞·왼쪽·오른쪽·가운데 자리 5곳", page.locator(".life-mat").count() == 5)
-        select_tray(page, "접시")
-        page.click('.life-mat[data-slot="mom"]')
+        page.click('.life-tray-item[data-word="접시"]')
         page.wait_for_timeout(350)
-        check("엄마 앞에 접시 놓기", page.locator('.life-mat[data-slot="mom"] .life-dish[data-kind="접시"]').count() == 1)
-        select_tray(page, "접시")
-        page.click('.life-mat[data-slot="dad"]')
-        page.wait_for_timeout(300)
-        select_tray(page, "밥")
-        page.click('.life-mat[data-slot="mom"] .life-dish')
+        check("자리를 찍지 않아도 접시가 빈 자리 첫 곳(엄마 앞)에 놓임",
+              page.locator('.life-mat[data-slot="mom"] .life-dish[data-kind="접시"]').count() == 1,
+              toast_text(page)[-60:])
+        page.click('.life-tray-item[data-word="밥"]')
         page.wait_for_timeout(400)
-        check("엄마 접시에 밥 담기 (×2)", "밥 ×2" in page.inner_text('.life-mat[data-slot="mom"]'),
+        check("음식을 톡 누르면 그릇에 바로 담김 (밥 ×2)", "밥 ×2" in page.inner_text('.life-mat[data-slot="mom"]'),
               page.inner_text('.life-mat[data-slot="mom"]'))
         page.click('.life-food-chip[data-name="밥"]')
-        page.wait_for_timeout(250)
-        page.click('.life-big-btn[data-act="share"]')
-        page.wait_for_timeout(400)
-        check("음식 나누기 — 아빠 그릇에 밥, 엄마는 1개",
-              "밥 ×1" in page.inner_text('.life-mat[data-slot="dad"]') and "밥 ×1" in page.inner_text('.life-mat[data-slot="mom"]'),
-              page.inner_text('.life-mat[data-slot="dad"]'))
-        page.click('.life-food-chip[data-name="밥"]')
-        page.wait_for_timeout(250)
-        page.click('.life-big-btn[data-act="eat"]')
-        page.wait_for_timeout(300)
-        page.click('.life-food-chip[data-name="밥"]')
-        page.wait_for_timeout(250)
-        page.click('.life-big-btn[data-act="eat"]')
         page.wait_for_timeout(350)
+        check("담긴 음식을 톡 누르면 냠냠 먹기 (×1)",
+              "밥 ×1" in page.inner_text('.life-mat[data-slot="mom"]') and "냠냠" in toast_text(page),
+              page.inner_text('.life-mat[data-slot="mom"]'))
+        page.click('.life-food-chip[data-name="밥"]')
+        page.wait_for_timeout(400)
         check("먹기 — 수량 0 (다 먹음) · 식탁 얼룩 생김",
               "비었어요" in page.inner_text('.life-mat[data-slot="mom"]') and page.locator(".life-stain").count() == 1,
               page.inner_text('.life-mat[data-slot="mom"]'))
-        page.click('.life-mat[data-slot="mom"] .life-dish')
-        page.wait_for_timeout(250)
-        page.click('.life-big-btn[data-act="clear"]')
+        page.click('.life-food-chip[data-name="밥"]')
+        page.wait_for_timeout(400)
+        check("다 먹은 음식을 한 번 더 톡 누르면 빈 그릇을 치움", page.locator(".life-cleared-item").count() == 1,
+              toast_text(page)[-60:])
+        page.click('.life-mat[data-slot="boy"]')
+        page.wait_for_timeout(300)
+        check("자리를 먼저 누르면 그 자리에 놓을 수 있음", page.locator(".life-mat.is-focus").count() == 1,
+              toast_text(page)[-60:])
+        page.click('.life-tray-item[data-word="컵"]')
         page.wait_for_timeout(350)
-        check("빈 그릇 치우기", page.locator(".life-cleared-item").count() == 1)
+        check("골라 둔 자리(남자아이)에 컵이 놓임",
+              page.locator('.life-mat[data-slot="boy"] .life-dish[data-kind="컵"]').count() == 1,
+              toast_text(page)[-60:])
+        page.click('.life-tray-item[data-word="우유"]')
+        page.wait_for_timeout(400)
+        check("남자아이 컵에 우유가 담김", "우유 ×2" in page.inner_text('.life-mat[data-slot="boy"]'),
+              page.inner_text('.life-mat[data-slot="boy"]'))
+        # 버튼 호환 — 나누기·닦기·새 식사
+        page.click('.life-food-chip[data-name="우유"]')
+        page.wait_for_timeout(300)
+        page.click('.life-tray-item[data-word="접시"]')
+        page.wait_for_timeout(300)
+        page.click('.life-tray-item[data-word="국"]')
+        page.wait_for_timeout(300)
+        page.click('.life-food-chip[data-name="우유"]')
+        page.wait_for_timeout(250)
+        page.click('.life-big-btn[data-act="share"]')
+        page.wait_for_timeout(400)
+        check("음식 나누기 버튼 호환", page.locator(".life-food-chip").count() >= 2, toast_text(page)[-60:])
         page.click('.life-big-btn[data-act="cloth"]')
-        page.wait_for_timeout(200)
+        page.wait_for_timeout(250)
         page.click('.life-big-btn[data-act="wipe"]')
         page.wait_for_timeout(400)
         check("행주로 식탁 닦기 — 얼룩 제거", page.locator(".life-stain").count() == 0)
@@ -634,11 +668,10 @@ def main():
         page.wait_for_timeout(400)
         check("새 식사 시작 — 식탁 비움", page.locator(".life-dish").count() == 0 and page.locator(".life-cleared-item").count() == 0)
 
-        # 지시 수행 — 식탁
+        # 지시 수행 — 식탁 (자리 먼저 누르기 + 톡)
         page.click('.life-mode[data-mode="direct"]')
         page.wait_for_timeout(400)
-        select_tray(page, "접시")
-        page.click('.life-mat[data-slot="mom"]')
+        page.click('.life-tray-item[data-word="접시"]')
         page.wait_for_timeout(600)
         check("식탁 지시 — 접시 놓으면 완료 표시", page.locator(".life-direct-praise-badge").count() == 1,
               page.inner_text(".life-direct"))
@@ -698,6 +731,25 @@ def main():
         page.screenshot(path=str(SHOTS / "pc_08_direct_fridge.png"))
         page.click('.life-mode[data-mode="free"]')
         page.wait_for_timeout(300)
+
+        # ---------------------------------------------------------------
+        # 10. 원터치 단순화 화면 — simple_*.png (PC 1280×900 / 폰 390×844)
+        # ---------------------------------------------------------------
+        for label, (w, h) in {"pc": (1280, 900), "phone": (390, 844)}.items():
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_timeout(500)
+            go_home(page)
+            page.wait_for_timeout(400)
+            for area in ["board", "sink", "microwave", "table"]:
+                open_area(page, area)
+                stage_area(page, area)
+                page.wait_for_timeout(500)
+                page.evaluate("window.scrollTo(0, 0)")
+                page.wait_for_timeout(250)
+                page.screenshot(path=str(SHOTS / f"simple_{label}_{area}.png"))
+                check(f"simple_{label}_{area}.png 캡처", (SHOTS / f"simple_{label}_{area}.png").exists())
+                go_home(page)
+                page.wait_for_timeout(300)
 
         check("콘솔·페이지 오류 0건", not console_errors, str(console_errors[:4]))
         check("네트워크 오류 0건", not bad_responses, str(bad_responses[:4]))

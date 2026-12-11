@@ -52,6 +52,8 @@ export function toast(message, type = 'ok', ms = 2600) {
     host = el('div', { id: 'toast' });
     document.body.append(host);
   }
+  // 톡톡 누르는 화면에서 안내가 쌓여 무대를 가리지 않게 최근 3개만 남긴다.
+  while (host.children.length >= 3) host.firstElementChild.remove();
   const item = el('div', { class: `toast-item ${type}` }, [message]);
   host.append(item);
   requestAnimationFrame(() => item.classList.add('show'));

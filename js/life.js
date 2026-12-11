@@ -4,9 +4,9 @@
 // 모든 활동은 '자유 조작'과 '지시 수행' 두 모드에서 쓸 수 있고, 어려운 조작은 큰 대체 버튼으로도 한다.
 
 import { $, el, esc, uid, toast, confirmDialog, loadImage } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=14';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=15';
 import { placeholderArt, backgroundDataUrl } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=14';
+import { speakLine, stopSpeech } from './learn.js?v=15';
 
 /* ------------------------------------------------------------------ */
 /* 설정 · 상수                                                          */
@@ -60,8 +60,6 @@ const UTENSILS = ['접시', '그릇', '컵', '숟가락', '젓가락', '포크',
 const PEOPLE = ['엄마', '아빠', '남자아이', '여자아이'];
 
 const AREA_WORDS = [...FOODS, ...UTENSILS, ...PEOPLE];
-
-const DOOR_ERR = '문이 닫혀 있어요. 먼저 냉장고 문을 열어요.';
 
 /* ------------------------------------------------------------------ */
 /* 작은 도우미                                                          */
@@ -327,6 +325,7 @@ function freshTable() {
     cleared: [],
     stain: false,
     started: false,
+    focus: null,        // 먼저 눌러 둔 자리 — 이 자리에 다음 것이 놓인다
     history: [],
   };
 }
@@ -640,10 +639,10 @@ function bigButtons(list) {
   }));
 }
 
-function trayItem(name, { cls = '', extra = '', drag = true } = {}) {
+function trayItem(name, { cls = '', extra = '', drag = true, act = '고르기' } = {}) {
   const node = el('button', {
     class: `life-tray-item ${cls}`.trim(), type: 'button', dataset: { word: name },
-    'aria-label': `${name} 고르기`,
+    'aria-label': `${name} ${act}`,
   }, [
     artImg(name, { cls: 'life-tray-img' }),
     el('span', { class: 'life-tray-name', html: esc(name) }),
@@ -714,6 +713,7 @@ function areaHead(area) {
     el('div', { class: 'life-area-title-wrap' }, [
       el('h2', { class: 'life-area-title', html: `${area.icon} ${area.name}` }),
       el('p', { class: 'life-area-sub', html: area.goal }),
+      el('p', { class: 'life-area-tap', html: '👆 그림을 톡 누르면 바로 돼요' }),
     ]),
     el('span', { class: 'badge pink life-area-phase', html: 'Phase 4' }),
   ]);
@@ -816,8 +816,7 @@ function renderFridge() {
       node.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (Date.now() - S.lastDragEnd < 220) return;
-        S.sel = { kind: 'fridge', id: `${key}:${i}`, word: name };
-        render();
+        fridgeTakeAt(`${key}:${i}`);   // 톡 누르면 바로 꺼내진다
       });
       node.classList.toggle('is-selected', S.sel.kind === 'fridge' && S.sel.id === `${key}:${i}`);
       return node;
@@ -833,6 +832,7 @@ function renderFridge() {
     shelf.addEventListener('click', (ev) => {
       if (ev.target.closest('.life-fridge-item')) return;
       if (Date.now() - S.lastDragEnd < 220) return;
+      if (!S.sel.word) { toast('아래 음식을 톡 누르면 바로 들어가요', 'ok', 1800); return; }
       fridgeDropTo(key);
     });
     return shelf;
@@ -858,8 +858,7 @@ function renderFridge() {
       node.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (Date.now() - S.lastDragEnd < 220) return;
-        S.sel = { kind: 'fridge', id: `bench:${i}`, word: name };
-        render();
+        fridgeBenchBack(i);   // 꺼낸 음식을 톡 누르면 빈 칸으로 되돌아간다
       });
       node.classList.toggle('is-selected', S.sel.kind === 'fridge' && S.sel.id === `bench:${i}`);
       return node;
@@ -875,21 +874,19 @@ function renderFridge() {
   ]);
 
   const tray = el('div', { class: 'life-tray', role: 'list', 'aria-label': '냉장고에 넣을 음식' },
-    FRIDGE_TRAY.map((name) => markSelected(trayItem(name), isSelected(name))));
+    FRIDGE_TRAY.map((name) => markSelected(trayItem(name, { act: '냉장고에 넣기' }), isSelected(name))));
   tray.querySelectorAll('.life-tray-item').forEach((node) => {
     node.addEventListener('click', () => {
       if (Date.now() - S.lastDragEnd < 220) return;
-      const word = node.dataset.word;
-      S.sel = isSelected(word) ? {} : { kind: 'tray', word };
-      render();
+      fridgeQuickPut(node.dataset.word);   // 문이 닫혀 있어도 문이 열리고 빈 칸에 바로 들어간다
     });
   });
 
   const selected = S.sel.word ? el('p', { class: 'life-selected', html: `고른 음식: <b>${esc(S.sel.word)}</b> — 칸을 누르거나 아래 버튼을 쓰세요` })
-    : el('p', { class: 'life-selected is-empty', html: '음식을 고르고 칸을 눌러요' });
+    : el('p', { class: 'life-selected is-empty', html: '음식을 누르면 문이 열리고 위칸부터 바로 들어가요' });
 
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🥕 음식 고르기', '누르면 골라져요'),
+    panelTitle('🥕 음식 고르기', '누르면 문이 열리고 바로 들어가요'),
     selected,
     tray,
     panelTitle('📋 상태'),
@@ -908,7 +905,7 @@ function renderFridge() {
     { act: 'mid', label: '↔️ 가운데칸에 넣기' },
     { act: 'bot', label: '⬇️ 아래칸에 넣기' },
     { act: 'take', label: '🧺 꺼내기' },
-  ], { label: '🚪 문 · 칸', hint: '문이 닫혀 있으면 안쪽을 만질 수 없어요. 문을 먼저 열어요.' }), side);
+  ], { label: '🚪 문 · 칸', hint: '문이 닫혀 있어도 음식을 톡 누르면 문이 열리고 바로 들어가요. 냉장고 안 음식을 톡 누르면 꺼내져요.' }), side);
 }
 
 function fridgeDoor() {
@@ -919,73 +916,117 @@ function fridgeDoor() {
   render();
 }
 
+/* 위 → 가운데 → 아래 순서로 첫 번째 빈 칸 (다 찾으면 음식이 가장 적은 칸) */
+function firstFreeSlot(f) {
+  const order = ['top', 'mid', 'bot'];
+  return order.find((k) => f.slots[k].length === 0)
+    || [...order].sort((a, b) => f.slots[a].length - f.slots[b].length)[0];
+}
+
+/* 아래 음식을 톡 누르면 문이 (닫혀 있으면) 열리고 빈 칸에 바로 들어간다. */
+function fridgeQuickPut(word) {
+  const f = S.fridge;
+  if (!word) return;
+  pushHistory('fridge');
+  const wasOpen = f.open;
+  f.open = true;
+  const slot = firstFreeSlot(f);
+  f.slots[slot].push(word);
+  S.sel = {};
+  sayWord(word);
+  toast(`${word}을(를) ${SLOT_LABEL[slot]}에 넣었어요${wasOpen ? '' : ' — 문도 열었어요'}`, 'ok', 2000);
+  render();
+}
+
 function fridgePut(slot, word, { silent = false } = {}) {
   if (!word) {
     toast('먼저 넣을 음식을 골라요', 'warn', 2000);
     return false;
   }
-  if (!S.fridge.open) {
-    S.lastBlocked = DOOR_ERR;
-    toast(DOOR_ERR, 'warn', 2400);
-    return false;
-  }
   pushHistory('fridge');
+  S.fridge.open = true;   // 문이 닫혀 있어도 버튼 한 번이면 열고 넣는다
   S.fridge.slots[slot].push(word);
   S.sel = {};
+  S.lastBlocked = '';
   if (!silent) sayWord(word);
+  toast(`${word}을(를) ${SLOT_LABEL[slot]}에 넣었어요`, 'ok', 1800);
   render();
   return true;
 }
 
 function fridgeMove(id, slot) {
-  if (!S.fridge.open) {
-    toast(DOOR_ERR, 'warn', 2400);
-    return;
-  }
   const [from, idxRaw] = String(id).split(':');
   const idx = Number(idxRaw);
   if (from === 'bench') {
     const [name] = S.fridge.bench.splice(idx, 1);
-    if (name) { pushHistory('fridge'); S.fridge.slots[slot].push(name); S.sel = {}; render(); }
+    if (name) {
+      pushHistory('fridge');
+      S.fridge.open = true;
+      S.fridge.slots[slot].push(name);
+      S.sel = {};
+      render();
+    }
     return;
   }
   if (!S.fridge.slots[from]) return;
   const list = S.fridge.slots[from];
   if (idx < 0 || idx >= list.length) return;
   pushHistory('fridge');
+  S.fridge.open = true;
   const [name] = list.splice(idx, 1);
   S.fridge.slots[slot].push(name);
   S.sel = {};
   render();
 }
 
-function fridgeTake() {
-  if (!S.fridge.open) {
-    toast(DOOR_ERR, 'warn', 2400);
-    return;
-  }
-  const id = S.sel.id;
-  if (!id) {
-    toast('꺼낼 음식을 먼저 골라요', 'warn', 2000);
-    return;
-  }
+/* 냉장고 안 음식을 톡 누르면 바로 꺼내진다. 꺼낸 음식은 고른 상태로 두어 칸 버튼으로 다시 넣을 수 있게 한다. */
+function fridgeTakeAt(id) {
+  const f = S.fridge;
   const [from, idxRaw] = String(id).split(':');
   const idx = Number(idxRaw);
-  if (!S.fridge.slots[from]) return;
-  const list = S.fridge.slots[from];
-  if (idx < 0 || idx >= list.length) return;
+  if (!f.slots[from]) return;
+  const list = f.slots[from];
+  const name = list[idx];
+  if (!name) return;
   pushHistory('fridge');
-  const [name] = list.splice(idx, 1);
-  S.fridge.bench.push(name);
-  S.sel = {};
+  list.splice(idx, 1);
+  f.open = true;
+  f.bench.push(name);
+  S.sel = { kind: 'fridge', id: `bench:${f.bench.length - 1}`, word: name };
   sayWord('꺼내다');
+  toast(`${name}을(를) 꺼냈어요 — 칸 버튼을 누르면 다시 넣어요`, 'ok', 1800);
   render();
+}
+
+/* 꺼낸 음식을 톡 누르면 빈 칸으로 되돌아간다. */
+function fridgeBenchBack(i) {
+  const f = S.fridge;
+  const name = f.bench[i];
+  if (!name) return;
+  pushHistory('fridge');
+  f.bench.splice(i, 1);
+  f.open = true;
+  const slot = firstFreeSlot(f);
+  f.slots[slot].push(name);
+  S.sel = {};
+  sayWord(name);
+  toast(`${name}을(를) ${SLOT_LABEL[slot]}에 다시 넣었어요`, 'ok', 1800);
+  render();
+}
+
+function fridgeTake() {
+  const id = S.sel.id;
+  if (!id) {
+    toast('꺼낼 음식을 톡 누르거나 먼저 골라요', 'warn', 2000);
+    return;
+  }
+  fridgeTakeAt(id);
 }
 
 function fridgeDropTo(slot) {
   if (S.sel.kind === 'tray' && S.sel.word) fridgePut(slot, S.sel.word);
   else if (S.sel.kind === 'fridge' && S.sel.id) fridgeMove(S.sel.id, slot);
-  else toast('음식을 먼저 골라요', 'warn', 1800);
+  else toast('음식이나 칸을 먼저 골라요', 'warn', 1800);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1088,8 +1129,7 @@ function renderSink() {
     node.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (Date.now() - S.lastDragEnd < 220) return;
-      S.sel = S.sel.kind === 'wash' && S.sel.id === item.id ? {} : { kind: 'wash', id: item.id, word: item.word };
-      render();
+      sinkTapItem(item);   // 톡 누를 때마다 한 단계씩 진행한다
     });
     return node;
   };
@@ -1106,6 +1146,7 @@ function renderSink() {
       ev.stopPropagation();
       if (Date.now() - S.lastDragEnd < 220) return;
       S.sel = { kind: 'wash', id: item.id, word: item.word };
+      toast(`${item.word}은(는) 이미 깨끗해요 — 건조대에서 말리고 있어요`, 'ok', 2000);
       render();
     });
     return node;
@@ -1148,9 +1189,8 @@ function renderSink() {
   ]);
   scrubber.addEventListener('click', () => {
     if (Date.now() - S.lastDragEnd < 220) return;
-    if (sinkSelected()) { sinkScrub(); return; }        // 그릇을 고른 채 수세미를 누르면 문지르기
-    if (sk.soap) toast('문지를 그릇을 먼저 골라요', 'warn', 1800);
-    else sinkAction('soap');                            // 세제가 없으면 묻히기
+    if (!sk.soap) { sinkAction('soap'); return; }        // 세제가 없으면 먼저 묻히기
+    sinkScrub();                                        // 고른 그릇이 없으면 개수대 첫 그릇을 문지른다
   });
 
   const basin = el('div', {
@@ -1196,19 +1236,17 @@ function renderSink() {
     sinkUnit,
   ]);
 
-  const tray = el('div', { class: 'life-tray' }, SINK_TRAY.map((name) => markSelected(trayItem(name), isSelected(name))));
+  const tray = el('div', { class: 'life-tray' }, SINK_TRAY.map((name) => markSelected(trayItem(name, { act: '개수대에 넣기' }), isSelected(name))));
   tray.querySelectorAll('.life-tray-item').forEach((node) => {
     node.addEventListener('click', () => {
       if (Date.now() - S.lastDragEnd < 220) return;
-      const word = node.dataset.word;
-      S.sel = isSelected(word) ? {} : { kind: 'tray', word };
-      render();
+      sinkAdd(node.dataset.word);   // 톡 누르면 바로 개수대에 들어간다
     });
   });
 
   const clean = sk.items.filter((i) => i.dirt === 0 && i.place === 'basin').length;
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🧺 씻을 그릇', '누르면 개수대에 들어가요'),
+    panelTitle('🧺 씻을 그릇', '누르면 개수대에 바로 들어가요'),
     tray,
     panelTitle('📋 상태'),
     statusChips([
@@ -1226,7 +1264,7 @@ function renderSink() {
     { act: 'scrub', label: '🫧 문지르기' },
     { act: 'rinse', label: '💦 헹구기' },
     { act: 'rack', label: '🧽 건조대에 놓기' },
-  ], { label: '🚰 씻기', hint: '수세미에 세제를 묻히고 그릇을 문지르면 거품이 생겨요.' }), side);
+  ], { label: '🚰 씻기', hint: '개수대 그릇을 톡 누를 때마다 거품 → 헹굼 → 깨끗(건조대)으로 한 단계씩 진행해요.' }), side);
 }
 
 function sinkAdd(word) {
@@ -1240,6 +1278,45 @@ function sinkAdd(word) {
 
 function sinkSelected() {
   return S.sink.items.find((i) => i.id === S.sel.id && S.sel.kind === 'wash') || null;
+}
+
+/* 버튼을 눌렀을 때 적용할 그릇 — 골라 둔 그릇이 없으면 개수대의 첫 번째 그릇. */
+function sinkTarget() {
+  const selected = sinkSelected();
+  if (selected && selected.place === 'basin') return selected;
+  return S.sink.items.find((i) => i.place === 'basin') || null;
+}
+
+/* 개수대 그릇을 톡 누를 때마다 한 단계씩 — 더러움 → 거품(세제·물) → 헹굼 → 깨끗(건조대). */
+function sinkTapItem(item) {
+  if (item.place !== 'basin') {
+    toast(`${item.word}은(는) 이미 깨끗해요 — 건조대에서 말리고 있어요`, 'ok', 2000);
+    return;
+  }
+  pushHistory('sink');
+  S.sel = { kind: 'wash', id: item.id, word: item.word };
+  if (item.dirt >= 2 && item.foam === 0) {
+    S.sink.water = true;
+    S.sink.soap = true;
+    item.foam = 2;
+    item.dirt = 1;
+    sayWord('씻다');
+    toast(`${item.word}에 물과 세제로 거품을 냈어요 — 한 번 더 누르면 헹궈요`, 'ok', 2200);
+  } else if (item.foam > 0) {
+    S.sink.water = true;
+    item.foam = 0;
+    item.dirt = 1;
+    sayWord('헹구다');
+    toast(`${item.word}을(를) 깨끗한 물로 헹궜어요 — 한 번 더 누르면 깨끗해져요`, 'ok', 2200);
+  } else {
+    S.sink.water = true;
+    item.foam = 0;
+    item.dirt = 0;
+    item.place = 'rack';
+    sayWord('깨끗하다');
+    toast(`${item.word}이(가) 깨끗해졌어요 — 건조대에 놓았어요`, 'ok', 2200);
+  }
+  render();
 }
 
 function sinkWater(force = null) {
@@ -1258,9 +1335,9 @@ function sinkSoap() {
 }
 
 function sinkScrub() {
-  const item = sinkSelected();
+  const item = sinkTarget();
   if (!item) {
-    toast('문지를 그릇을 먼저 골라요', 'warn', 2000);
+    toast('개수대에 문지를 그릇이 없어요 — 아래에서 그릇을 눌러 넣어요', 'warn', 2200);
     return;
   }
   if (!S.sink.soap) {
@@ -1272,6 +1349,7 @@ function sinkScrub() {
     return;
   }
   pushHistory('sink');
+  S.sel = { kind: 'wash', id: item.id, word: item.word };
   item.foam = clamp(item.foam + 1, 0, 2);
   item.dirt = item.foam > 0 ? 1 : item.dirt;
   item.contact = 0;
@@ -1280,20 +1358,21 @@ function sinkScrub() {
 }
 
 function sinkRinse() {
-  const item = sinkSelected();
+  const item = sinkTarget();
   if (!item) {
-    toast('헹굴 그릇을 먼저 골라요', 'warn', 2000);
+    toast('개수대에 헹굴 그릇이 없어요 — 아래에서 그릇을 눌러 넣어요', 'warn', 2200);
     return;
   }
   if (!S.sink.water) {
     toast('물을 먼저 틀어야 헹굴 수 있어요', 'warn', 2200);
     return;
   }
-  if (item.foam <= 0) {
+  if (item.foam <= 0 && item.dirt >= 2) {
     toast('거품이 없어요 — 세제를 묻히고 문질러 보세요', 'warn', 2200);
     return;
   }
   pushHistory('sink');
+  S.sel = { kind: 'wash', id: item.id, word: item.word };
   item.foam = clamp(item.foam - 1, 0, 2);
   item.contact = 0;
   if (item.foam === 0) {
@@ -1304,9 +1383,13 @@ function sinkRinse() {
 }
 
 function sinkPlace(where) {
-  const item = sinkSelected();
+  let item = sinkSelected();
+  if (!item && where === 'rack') {
+    item = S.sink.items.find((i) => i.place === 'basin' && i.dirt === 0) || null;
+  }
+  if (!item && where !== 'rack') item = sinkTarget();
   if (!item) {
-    toast('옮길 그릇을 먼저 골라요', 'warn', 2000);
+    toast(where === 'rack' ? '건조대에 올릴 깨끗한 그릇이 없어요' : '옮길 그릇이 없어요', 'warn', 2200);
     return;
   }
   if (where === 'rack') {
@@ -1339,7 +1422,8 @@ function sinkAction(act) {
 /* ③ 도마                                                              */
 /* ------------------------------------------------------------------ */
 
-const BOARD_TRAY = ['사과', '바나나', '당근', '오이', '감자', '양파', '빵', '귤', '딸기', '수박', '포도'];
+// 도마에서 자를 수 있는 재료는 다섯 가지로 줄인다 — 아이가 고르기 쉽고, 지시 수행 문장도 이 다섯 안에서 돈다.
+const BOARD_TRAY = ['사과', '오이', '당근', '감자', '양파'];
 
 /* 잘린 단면 — 속살 색과 씨·결 모양. 자른 면에 입체적으로 드러나게 한다. */
 const CUT_STYLES = {
@@ -1404,10 +1488,13 @@ function renderBoard() {
 
   const pieceEl = (piece, where) => {
     const view = pieceView(piece, where === 'plate' ? 58 : 84);
+    const tapHint = where === 'plate' ? '톡 누르면 도마로 돌아가요'
+      : piece.part === 'whole' ? '톡 누르면 두 조각으로 잘려요'
+        : piece.part.startsWith('q') ? '톡 누르면 접시에 담겨요' : '톡 누르면 네 조각으로 잘려요';
     const node = el('div', {
       class: `life-piece${S.sel.kind === 'piece' && S.sel.id === piece.id ? ' is-selected' : ''} life-piece-${piece.part}${where === 'plate' ? ' is-on-plate' : ''}`,
       dataset: { id: piece.id, word: piece.word, part: piece.part },
-      title: `${piece.word} 조각`,
+      title: `${piece.word} 조각 — ${tapHint}`,
     }, view
       ? [el('div', { class: 'life-piece-art', style: view.style })]
       : [el('div', { class: 'life-piece-art' }, [artImg(piece.word, { cls: 'life-piece-img' })])]);
@@ -1421,8 +1508,7 @@ function renderBoard() {
     node.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (Date.now() - S.lastDragEnd < 260) return;
-      S.sel = S.sel.kind === 'piece' && S.sel.id === piece.id ? {} : { kind: 'piece', id: piece.id, word: piece.word };
-      render();
+      boardTapPiece(piece.id, where);   // 톡 누르면 한 단계씩 — 자르기 또는 접시로
     });
     return node;
   };
@@ -1471,6 +1557,7 @@ function renderBoard() {
   ]);
 
   const tray = el('div', { class: 'life-tray' }, BOARD_TRAY.map((name) => trayItem(name, {
+    act: '도마에 놓기',
     extra: `${boardPiecesOf(name).length ? `${boardPiecesOf(name).length}조각` : ''}`,
   })));
   tray.querySelectorAll('.life-tray-item').forEach((node) => {
@@ -1482,7 +1569,7 @@ function renderBoard() {
 
   const selPiece = b.pieces.find((p) => p.id === S.sel.id) || b.plate.find((p) => p.id === S.sel.id) || null;
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🍎 자를 재료', '누르면 도마에 놓여요'),
+    panelTitle('🍎 자를 재료', '누르면 도마에 바로 올려져요'),
     tray,
     panelTitle('📋 상태'),
     statusChips([
@@ -1497,7 +1584,7 @@ function renderBoard() {
     { act: 'plate', label: '🍽️ 접시에 담기' },
     { act: 'plate-all', label: '🍽️ 남은 조각 모두 담기' },
     { act: 'back', label: '↩ 도마로 되돌리기' },
-  ], { label: '🔪 자르기 · 담기', hint: '통째 → 두 조각 → 네 조각 순서로 잘라요. 잘린 면에는 속살이 보여요.' }), side);
+  ], { label: '🔪 자르기 · 담기', hint: '도마의 조각을 톡 누르면 통째 → 두 조각 → 네 조각으로 한 번에 잘리고, 다 잘린 조각은 톡 누르면 접시에 담겨요.' }), side);
 }
 
 function boardAdd(word, part = 'whole') {
@@ -1515,21 +1602,67 @@ function boardAdd(word, part = 'whole') {
 // 칼로 자르기 — 고른 조각(없으면 첫 조각)의 재료를 기준으로
 // 통째 조각이 있으면 모두 두 조각으로, 반 조각만 남았으면 모두 네 조각으로 자른다.
 // 조각마다 따로 표시·이동할 수 있고, 한 번 더 누르면 나머지 반도 함께 잘린다.
+/* 도마의 조각을 톡 누르면 한 단계씩 잘리고, 다 잘린 조각은 접시로 담긴다.
+   접시 위 조각을 톡 누르면 다시 도마로 돌아온다. */
+function boardTapPiece(pieceId, where) {
+  const b = S.board;
+  if (where === 'plate') {
+    const platePiece = b.plate.find((p) => p.id === pieceId);
+    if (!platePiece) return;
+    pushHistory('board');
+    b.plate.splice(b.plate.indexOf(platePiece), 1);
+    b.pieces.push(platePiece);
+    S.sel = {};
+    sayWord('놓다');
+    toast(`${platePiece.word} 조각을 도마로 되돌렸어요`, 'ok', 1600);
+    render();
+    return;
+  }
+  const idx = b.pieces.findIndex((p) => p.id === pieceId);
+  if (idx < 0) return;
+  const piece = b.pieces[idx];
+  const word = piece.word;
+  pushHistory('board');
+  if (piece.part === 'whole') {
+    b.pieces.splice(idx, 1, { id: uid('pc'), word, part: 'left' }, { id: uid('pc'), word, part: 'right' });
+    S.sel = {};
+    sayWord('자르다');
+    toast(`${word}를 두 조각으로 잘랐어요`, 'ok', 1600);
+  } else if (piece.part === 'left' || piece.part === 'right') {
+    const quads = (piece.part === 'left' ? ['q1', 'q3'] : ['q2', 'q4'])
+      .map((part) => ({ id: uid('pc'), word, part }));
+    b.pieces.splice(idx, 1, ...quads);
+    S.sel = {};
+    sayWord('자르다');
+    toast(`${word}를 네 조각으로 잘랐어요`, 'ok', 1600);
+  } else {
+    b.pieces.splice(idx, 1);
+    b.plate.push(piece);
+    S.sel = {};
+    sayWord('놓다');
+    toast(`${word} 조각을 접시에 담았어요`, 'ok', 1600);
+  }
+  render();
+}
+
 function boardCut() {
   const b = S.board;
   if (!b.pieces.length) {
     toast('먼저 도마에 재료를 놓아요', 'warn', 2000);
     return;
   }
-  const picked = b.pieces.find((p) => p.id === S.sel.id) || b.pieces[0];
-  if (!picked) return;
+  // 고른 조각이 없어도 도마 위에서 아직 안 잘린 조각부터 바로 자른다.
+  const pickCuttable = (p) => p.part === 'whole' || p.part === 'left' || p.part === 'right';
+  const picked = b.pieces.find((p) => p.id === S.sel.id && pickCuttable(p))
+    || b.pieces.find((p) => p.part === 'whole')
+    || b.pieces.find(pickCuttable);
+  if (!picked) {
+    toast('도마의 조각은 이미 다 잘렸어요 — 톡 누르면 접시에 담겨요', 'warn', 2200);
+    return;
+  }
   const word = picked.word;
   const wholes = b.pieces.filter((p) => p.word === word && p.part === 'whole');
   const halves = b.pieces.filter((p) => p.word === word && (p.part === 'left' || p.part === 'right'));
-  if (!wholes.length && !halves.length) {
-    toast('이미 잘게 잘렸어요', 'warn', 1600);
-    return;
-  }
   pushHistory('board');
   const nextSel = { kind: 'piece', id: '', word };
   if (wholes.length) {
@@ -1567,12 +1700,13 @@ function boardToPlate(all = false) {
     b.plate.push(...b.pieces.splice(0, b.pieces.length));
     S.sel = {};
     sayWord('놓다');
+    toast('도마의 조각을 모두 접시에 담았어요', 'ok', 1800);
     render();
     return;
   }
-  const piece = b.pieces.find((p) => p.id === S.sel.id);
+  const piece = b.pieces.find((p) => p.id === S.sel.id) || b.pieces[0];
   if (!piece) {
-    toast('담을 조각을 먼저 골라요', 'warn', 2000);
+    toast('담을 조각이 없어요', 'warn', 1800);
     return;
   }
   pushHistory('board');
@@ -1580,13 +1714,14 @@ function boardToPlate(all = false) {
   b.plate.push(piece);
   S.sel = {};
   sayWord('놓다');
+  toast(`${piece.word} 조각을 접시에 담았어요`, 'ok', 1800);
   render();
 }
 
 function boardBack() {
-  const piece = S.board.plate.find((p) => p.id === S.sel.id);
+  const piece = S.board.plate.find((p) => p.id === S.sel.id) || S.board.plate[0];
   if (!piece) {
-    toast('도마로 되돌릴 조각을 접시에서 골라요', 'warn', 2000);
+    toast('도마로 되돌릴 조각이 접시에 없어요', 'warn', 2000);
     return;
   }
   pushHistory('board');
@@ -1641,8 +1776,7 @@ function renderStove() {
     node.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (Date.now() - S.lastDragEnd < 220) return;
-      S.sel = S.sel.kind === 'pan-item' && S.sel.id === item.id ? {} : { kind: 'pan-item', id: item.id, word: item.word };
-      render();
+      stoveTapItem(item);   // 톡 누르면 불이 켜지고 익어요 — 다 익으면 그릇에 담겨요
     });
     return node;
   });
@@ -1682,8 +1816,8 @@ function renderStove() {
     ]),
   ]);
 
-  const panTray = el('div', { class: 'life-tray life-tray-compact' }, STOVE_PANS.map((name) => markSelected(trayItem(name), isSelected(name))));
-  const foodTray = el('div', { class: 'life-tray' }, STOVE_FOODS.map((name) => markSelected(trayItem(name), isSelected(name))));
+  const panTray = el('div', { class: 'life-tray life-tray-compact' }, STOVE_PANS.map((name) => markSelected(trayItem(name, { act: '화구에 올리기' }), isSelected(name))));
+  const foodTray = el('div', { class: 'life-tray' }, STOVE_FOODS.map((name) => markSelected(trayItem(name, { act: '냄비에 넣기' }), isSelected(name))));
   [panTray, foodTray].forEach((trayHost) => {
     trayHost.querySelectorAll('.life-tray-item').forEach((node) => {
       node.addEventListener('click', () => {
@@ -1694,9 +1828,9 @@ function renderStove() {
   });
 
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🍳 조리 도구', '누르면 화구에 올라가요'),
+    panelTitle('🍳 조리 도구', '누르면 화구에 바로 올라가요'),
     panTray,
-    panelTitle('🥩 재료', '누르면 냄비·프라이팬에 들어가요'),
+    panelTitle('🥩 재료', '누르면 냄비에 바로 들어가요'),
     foodTray,
     panelTitle('📋 상태'),
     statusChips([
@@ -1714,7 +1848,7 @@ function renderStove() {
     { act: 'flip', label: '🍳 뒤집개로 뒤집기' },
     { act: 'flip-all', label: '🍳 모두 뒤집기' },
     { act: 'dish', label: '🍽️ 그릇에 담기' },
-  ], { label: '🔥 불 · 조리', hint: '불은 안전을 위해 어른과 함께 켜고 꺼요.' }), side);
+  ], { label: '🔥 불 · 조리', hint: '음식을 톡 누르면 불이 켜지고 익어요. 다 익은 음식을 톡 누르면 그릇에 담겨요. 불은 꼭 어른과 함께 다뤄요.' }), side);
 }
 
 function stoveAdd(word) {
@@ -1728,17 +1862,54 @@ function stoveAdd(word) {
     st.fire = false;
     S.sel = {};
     sayWord(word);
+    toast(`${word}을(를) 화구에 올렸어요`, 'ok', 1600);
     render();
     return;
   }
-  if (!st.pan) {
-    toast('먼저 냄비나 프라이팬을 올려요', 'warn', 2200);
-    return;
-  }
   pushHistory('stove');
+  let autoPan = false;
+  if (!st.pan) {
+    // 올라간 냄비가 없으면 기본 냄비를 바로 올리고 음식을 넣는다.
+    st.pan = '냄비';
+    st.items = [];
+    st.plate = [];
+    st.fire = false;
+    autoPan = true;
+  }
   st.items.push({ id: uid('pan'), word, front: 0, back: 0, side: 'front' });
   S.sel = {};
   sayWord(word);
+  toast(autoPan ? `냄비를 올리고 ${word}을(를) 넣었어요` : `${word}을(를) 넣었어요`, 'ok', 1800);
+  render();
+}
+
+/* 냄비·프라이팬 안 음식을 톡 누르면 — 안 익었으면 불을 켜고 익히고, 다 익었으면 그릇에 담는다. */
+function stoveTapItem(item) {
+  const st = S.stove;
+  const active = item.side === 'front' ? item.front : item.back;
+  pushHistory('stove');
+  if (active >= 2) {
+    const idx = st.items.indexOf(item);
+    if (idx >= 0) st.items.splice(idx, 1);
+    st.plate.push({ word: item.word, done: 2 });
+    if (!st.items.length) st.fire = false;
+    S.sel = {};
+    sayWord('놓다');
+    toast(`${item.word}이(가) 다 익어서 그릇에 담았어요`, 'ok', 2200);
+    render();
+    return;
+  }
+  if (!st.fire) {
+    st.fire = true;
+    sayWord('끓이다');
+    toast(`${item.word}을(를) 익히기 시작해요 — 불을 켰어요`, 'ok', 2000);
+  } else {
+    if (item.side === 'front') item.front = clamp(item.front + 1, 0, 2);
+    else item.back = clamp(item.back + 1, 0, 2);
+    sayWord('젓다');
+    toast('톡톡 — 골고루 익어 가요', 'ok', 1600);
+  }
+  S.sel = {};
   render();
 }
 
@@ -1780,9 +1951,10 @@ function stoveFlip(all = false) {
     toast('뒤집을 재료가 없어요', 'warn', 2000);
     return;
   }
-  const targets = all ? st.items : st.items.filter((i) => i.id === S.sel.id);
+  const targets = all ? st.items
+    : (st.items.filter((i) => i.id === S.sel.id).length ? st.items.filter((i) => i.id === S.sel.id) : [st.items[0]]);
   if (!targets.length) {
-    toast('뒤집을 재료를 먼저 골라요', 'warn', 2200);
+    toast('뒤집을 재료가 없어요', 'warn', 2200);
     return;
   }
   pushHistory('stove');
@@ -1885,9 +2057,9 @@ function renderMicrowave() {
 
   const picked = [m.pickContainer ? `용기 ${m.pickContainer}` : '', m.pickFood ? `음식 ${m.pickFood}` : ''].filter(Boolean).join(' · ');
   const quick = el('div', { class: 'life-micro-quick' }, [
-    el('span', { class: 'life-micro-pick', html: m.open
-      ? (picked ? `고른 것: <b>${esc(picked)}</b> — 넣기를 누르면 한 번에 들어가요` : '음식과 용기를 고르면 여기서 바로 넣어요')
-      : '문을 열면 바로 넣을 수 있어요' }),
+    el('span', { class: 'life-micro-pick', html: picked
+      ? `고른 것: <b>${esc(picked)}</b> — 음식을 누르면 한 번에 들어가요`
+      : '아래 음식을 톡 누르면 문이 열리고 접시에 담겨 들어가요' }),
     el('button', {
       class: 'btn primary life-micro-insert', type: 'button', dataset: { act: 'insert' },
       onclick: () => microAction('insert'),
@@ -1900,7 +2072,11 @@ function renderMicrowave() {
   ]);
   cavity.addEventListener('click', (ev) => {
     if (Date.now() - S.lastDragEnd < 220) return;
-    if (ev.target.closest('.life-micro-food')) return;
+    // 안에 든 음식을 톡 누르면 바로 꺼내진다 (데우는 중이면 먼저 멈춘다고 알려 준다)
+    if (ev.target.closest('.life-micro-dish') || ev.target.closest('.life-micro-food')) {
+      if (m.food) microTake();
+      return;
+    }
     if (S.sel.kind === 'tray' && S.sel.word) microInsert();
   });
 
@@ -1924,11 +2100,7 @@ function renderMicrowave() {
   foodTray.querySelectorAll('.life-tray-item').forEach((node) => {
     node.addEventListener('click', () => {
       if (Date.now() - S.lastDragEnd < 220) return;
-      const word = node.dataset.word;
-      S.microwave.pickFood = m.pickFood === word ? null : word;
-      S.sel = {};
-      sayWord(word);
-      render();
+      microQuickInsert(node.dataset.word);   // 톡 누르면 문이 열리고 용기에 담겨 바로 들어간다
     });
   });
 
@@ -1944,7 +2116,11 @@ function renderMicrowave() {
     node.addEventListener('click', () => {
       S.microwave.pickContainer = c.key;
       S.sel = {};
-      if (!c.safe) toast(`${c.label}은(는) 전자레인지에 넣을 수 없어요 — 불이 날 수 있어요`, 'warn', 2800);
+      if (!c.safe) {
+        toast(`${c.label}은(는) 전자레인지에 넣을 수 없어요 — 불이 날 수 있어요`, 'warn', 2800);
+      } else {
+        toast(`${c.label}을(를) 골랐어요 — 음식을 누르면 이 용기에 담겨 들어가요`, 'ok', 2000);
+      }
       render();
     });
     return node;
@@ -1963,7 +2139,7 @@ function renderMicrowave() {
   ]);
 
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🍚 데울 음식', '누르면 골라져요'),
+    panelTitle('🍚 데울 음식', '누르면 문이 열리고 바로 들어가요'),
     foodTray,
     panelTitle('🥣 용기 — 넣을 수 있는 것만', '안전을 먼저 확인해요'),
     containerChips,
@@ -1982,7 +2158,40 @@ function renderMicrowave() {
     { act: 'start', label: '▶️ 시작' },
     { act: 'stop', label: '⏸️ 정지' },
     { act: 'take', label: '🧺 꺼내기' },
-  ], { label: '📻 문 · 데우기', extra: timeExtra, hint: '금속·은박 용기는 넣으면 안 돼요. 뜨거운 음식은 어른에게 도와달라고 해요.' }), side);
+  ], { label: '📻 문 · 데우기', extra: timeExtra, hint: '음식을 톡 누르면 문이 열리고 들어가요. 10·30·60초를 누르면 문이 닫히고 바로 데워져요.' }), side);
+}
+
+/* 아래 음식을 톡 누르면 문이 (닫혀 있으면) 열리고 기본 접시(또는 고른 용기)에 담겨 바로 들어간다. */
+function microQuickInsert(word) {
+  const m = S.microwave;
+  if (!word) return;
+  if (m.running) {
+    toast('데우는 중이에요 — 끝나면 넣을 수 있어요', 'warn', 2200);
+    return;
+  }
+  const container = m.pickContainer || '접시';
+  const info = CONTAINERS.find((c) => c.key === container);
+  if (info && !info.safe) {
+    m.notice = `⛔ ${info.label}은(는) 넣을 수 없어요. 금속은 전자레인지 안에서 불꽃이 튈 수 있어요. 그릇이나 접시를 골라 주세요.`;
+    sayLine('그릇이나 접시를 골라 주세요');
+    toast('금속 용기는 넣을 수 없어요 — 그릇이나 접시를 골라요', 'warn', 3000);
+    render();
+    return;
+  }
+  pushHistory('microwave');
+  m.open = true;
+  m.food = word;
+  m.container = container;
+  m.seconds = 0;
+  m.remaining = 0;
+  m.temp = 0;
+  m.pickFood = null;
+  m.pickContainer = null;
+  m.notice = `${word}을(를) ${container}에 담아 넣었어요. 10·30·60초를 누르면 바로 데워져요.`;
+  S.sel = {};
+  sayWord(word);
+  toast(`${word}을(를) ${container}에 담아 넣었어요`, 'ok', 2000);
+  render();
 }
 
 function microDoor(force = null) {
@@ -2001,23 +2210,12 @@ function microInsert() {
   const m = S.microwave;
   const word = m.pickFood || (S.sel.kind === 'tray' ? S.sel.word : null);
   const container = m.pickContainer || (S.sel.kind === 'container' ? S.sel.container : null);
-  if (!m.open) {
-    toast('먼저 전자레인지 문을 열어요', 'warn', 2200);
-    return;
-  }
   if (m.running) { toast('데우는 중이에요', 'warn', 1800); return; }
   if (!word && !m.food) {
     toast('데울 음식을 먼저 골라요', 'warn', 2000);
     return;
   }
-  const chosen = container || m.container;
-  if (!chosen) {
-    m.notice = '음식을 담을 그릇이나 접시를 먼저 골라 주세요.';
-    sayLine('그릇이나 접시를 골라 주세요');
-    toast('음식을 담을 용기를 골라요 — 그릇이나 접시', 'warn', 2600);
-    render();
-    return;
-  }
+  const chosen = container || m.container || '접시';   // 용기를 고르지 않으면 기본 접시
   const info = CONTAINERS.find((c) => c.key === chosen);
   if (info && !info.safe) {
     m.notice = `⛔ ${info.label}은(는) 넣을 수 없어요. 금속은 전자레인지 안에서 불꽃이 튈 수 있어요. 그릇이나 접시를 골라 주세요.`;
@@ -2027,9 +2225,10 @@ function microInsert() {
     return;
   }
   pushHistory('microwave');
+  m.open = true;   // 문이 닫혀 있어도 버튼 한 번이면 열고 넣는다
   if (word) m.food = word;
   m.container = chosen;   // 그릇만 따로 넣었다면 그 안에 음식이 담긴 한 덩어리로 보인다
-  m.notice = m.food ? `${m.food}을(를) ${m.container}에 담아 넣었어요. 시간을 맞추고 시작을 눌러요.` : '';
+  m.notice = m.food ? `${m.food}을(를) ${m.container}에 담아 넣었어요. 10·30·60초를 누르면 바로 데워져요.` : '';
   m.pickFood = null;
   m.pickContainer = null;
   S.sel = {};
@@ -2037,6 +2236,7 @@ function microInsert() {
   render();
 }
 
+/* 10·30·60초를 누르면 문이 열려 있어도 문을 닫고 바로 데우기 시작한다. */
 function microTime(sec) {
   const m = S.microwave;
   if (m.running) {
@@ -2046,16 +2246,25 @@ function microTime(sec) {
   pushHistory('microwave');
   m.seconds = sec;
   m.remaining = sec;
+  if (m.food) {
+    m.open = false;
+    m.running = true;
+    m.notice = '데우는 중이에요. 남은 시간을 기다려요.';
+    sayLine('데우는 중이에요. 기다려 주세요');
+    toast(`${sec}초로 맞추고 바로 데우기 시작했어요`, 'ok', 2200);
+  } else {
+    toast(`${sec}초를 맞췄어요 — 데울 음식을 눌러 넣어요`, 'ok', 2200);
+  }
   render();
 }
 
 function microStart() {
   const m = S.microwave;
-  if (!m.food) { toast('먼저 데울 음식을 넣어요', 'warn', 2200); return; }
-  if (m.open) { toast('문을 닫아야 시작할 수 있어요', 'warn', 2200); return; }
-  if (!m.seconds) { toast('시간을 먼저 맞춰요 (10·30·60초)', 'warn', 2400); return; }
   if (m.running) return;
+  if (!m.food) { toast('먼저 데울 음식을 눌러 넣어요', 'warn', 2200); return; }
   pushHistory('microwave');
+  if (!m.seconds) m.seconds = 30;   // 시간을 고르지 않았으면 30초로 시작한다
+  m.open = false;                   // 문이 열려 있어도 자동으로 닫고 시작한다
   m.running = true;
   m.remaining = m.seconds;
   m.notice = '데우는 중이에요. 남은 시간을 기다려요.';
@@ -2073,15 +2282,18 @@ function microStop() {
 
 function microTake() {
   const m = S.microwave;
-  if (m.running) { toast('먼저 정지해요', 'warn', 1800); return; }
-  if (!m.open) { toast('문을 열어야 꺼낼 수 있어요', 'warn', 2200); return; }
+  if (m.running) { toast('데우는 중이에요 — 끝난 뒤에 꺼내요', 'warn', 2200); return; }
   if (!m.food) { toast('안에 음식이 없어요', 'warn', 1800); return; }
   pushHistory('microwave');
+  const wasHot = m.temp >= 2;
+  m.open = true;    // 문이 닫혀 있어도 바로 열고 꺼낸다
   m.food = null;
   m.container = null;
   m.remaining = 0;
   m.seconds = 0;
-  m.notice = m.temp >= 2 ? '뜨거우니 어른에게 도와달라고 해요.' : '';
+  m.notice = wasHot ? '뜨거우니 어른에게 도와달라고 해요.' : '';
+  sayWord('꺼내다');
+  toast(wasHot ? '뜨거워요 — 어른에게 도와달라고 해요' : '음식을 꺼냈어요', wasHot ? 'warn' : 'ok', 2200);
   render();
 }
 
@@ -2129,14 +2341,19 @@ function tableDishView(dish, slotKey) {
     if (Date.now() - S.lastDragEnd < 220) return;
     const chip = ev.target.closest('.life-food-chip');
     if (chip) {
+      // 담긴 음식을 톡 누르면 바로 먹기 — 다 먹은 음식은 빈 그릇째 치운다
       S.sel = { kind: 'food', slot: slotKey, name: chip.dataset.name };
-    } else if (S.sel.kind === 'tray' && S.sel.word) {
+      const food = tableSelectedFood();
+      if (food && food.qty > 0) tableEat(false, { tap: true });
+      else tableClear({ tap: true });
+      return;
+    }
+    if (S.sel.kind === 'tray' && S.sel.word) {
       // 음식을 고른 채 그릇을 누르면 그 그릇에 담긴다
       tablePlace(slotKey);
       return;
-    } else {
-      S.sel = { kind: 'dish', slot: slotKey };
     }
+    S.sel = { kind: 'dish', slot: slotKey };
     render();
   });
   node.dataset.drop = 'dish-food';
@@ -2159,8 +2376,15 @@ function renderTable() {
     node.addEventListener('click', (ev) => {
       if (ev.target.closest('.life-dish')) return;
       if (Date.now() - S.lastDragEnd < 220) return;
-      tablePlace(key);
+      if (S.sel.kind === 'tray' && S.sel.word) { tablePlace(key); return; }
+      // 자리를 먼저 눌러 두면 다음에 누르는 식기·음식이 그 자리에 놓인다 (안 눌러도 빈 자리 순서대로 놓인다)
+      S.table.focus = S.table.focus === key ? null : key;
+      toast(S.table.focus
+        ? `${info.label}에 놓을 것을 아래에서 눌러요`
+        : '자리 고르기를 풀었어요 — 빈 자리 순서대로 놓여요', 'ok', 2000);
+      render();
     });
+    node.classList.toggle('is-focus', S.table.focus === key);
     return node;
   };
 
@@ -2185,24 +2409,22 @@ function renderTable() {
     ]),
   ]);
 
-  const dishTray = el('div', { class: 'life-tray life-tray-compact' }, TABLE_DISHES.map((name) => markSelected(trayItem(name), isSelected(name))));
-  const foodTray = el('div', { class: 'life-tray' }, TABLE_FOODS.map((name) => markSelected(trayItem(name), isSelected(name))));
+  const dishTray = el('div', { class: 'life-tray life-tray-compact' }, TABLE_DISHES.map((name) => markSelected(trayItem(name, { act: '자리에 놓기' }), isSelected(name))));
+  const foodTray = el('div', { class: 'life-tray' }, TABLE_FOODS.map((name) => markSelected(trayItem(name, { act: '그릇에 담기' }), isSelected(name))));
   [dishTray, foodTray].forEach((host) => {
     host.querySelectorAll('.life-tray-item').forEach((node) => {
       node.addEventListener('click', () => {
         if (Date.now() - S.lastDragEnd < 220) return;
-        const word = node.dataset.word;
-        S.sel = isSelected(word) ? {} : { kind: 'tray', word };
-        render();
+        tableQuickPlace(node.dataset.word);   // 톡 누르면 빈 자리 순서대로 바로 놓인다
       });
     });
   });
 
   const selFood = tableSelectedFood();
   const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🍽️ 식기', '누르면 골라져요'),
+    panelTitle('🍽️ 식기', '누르면 빈 자리에 바로 놓여요'),
     dishTray,
-    panelTitle('🍎 음식', '식기를 고른 뒤 음식을 골라 담아요'),
+    panelTitle('🍎 음식', '누르면 그릇에 바로 담겨요'),
     foodTray,
     panelTitle('📋 상태', selFood ? `${selFood.name} ×${selFood.qty}` : (S.sel.slot ? TABLE_SLOTS.find((s) => s.key === S.sel.slot)?.label : '고른 것이 없어요')),
     statusChips([
@@ -2221,7 +2443,66 @@ function renderTable() {
     { act: 'cloth', label: '🧽 행주 들기' },
     { act: 'wipe', label: '🧽 식탁 닦기' },
     { act: 'new', label: '🍽️ 새 식사 시작' },
-  ], { label: '🥄 먹기 · 치우기', hint: '음식을 먹으면 수량이 줄고, 다 먹으면 빈 그릇이 돼요.' }), side);
+  ], { label: '🥄 먹기 · 치우기', hint: '식기·음식을 톡 누르면 빈 자리 순서대로 놓여요. 담긴 음식을 톡 누르면 냠냠 먹고, 다 먹으면 한 번 더 눌러 치워요.' }), side);
+}
+
+/* 아래 식기·음식을 톡 누르면 자리를 일일이 찍지 않아도 빈 자리 순서대로 바로 놓인다.
+   자리를 먼저 눌러 두었으면 그 자리에 놓는다. */
+function tableQuickPlace(word) {
+  const t = S.table;
+  if (!word) return;
+  const order = TABLE_SLOTS.map((s) => s.key);
+  const labelOf = (k) => TABLE_SLOTS.find((s) => s.key === k)?.label || '';
+  const focus = t.focus && order.includes(t.focus) ? t.focus : null;
+
+  if (TABLE_DISHES.includes(word)) {
+    const slot = focus && !t.slots[focus] ? focus : order.find((k) => !t.slots[k]);
+    if (!slot) {
+      toast('자리가 다 찼어요 — 빈 그릇을 먼저 치워요', 'warn', 2400);
+      return;
+    }
+    pushHistory('table');
+    t.slots[slot] = { id: uid('dish'), kind: word, foods: [] };
+    t.started = true;
+    t.focus = null;
+    S.sel = {};
+    sayWord(word);
+    toast(`${labelOf(slot)}에 ${word}을(를) 놓았어요`, 'ok', 1800);
+    render();
+    return;
+  }
+
+  if (!TABLE_FOODS.includes(word)) {
+    toast('식탁에는 식기와 음식만 올려요', 'warn', 2000);
+    return;
+  }
+
+  const drink = DRINKS.includes(word);
+  const fits = (k) => { const d = t.slots[k]; return Boolean(d) && (drink ? d.kind === '컵' : d.kind !== '컵'); };
+  let slot = focus && fits(focus) ? focus : null;
+  if (!slot) slot = order.find((k) => fits(k) && !t.slots[k].foods.some((f) => f.name === word)) || order.find(fits);
+  let autoDish = null;
+  if (!slot) {
+    const empty = focus && !t.slots[focus] ? focus : order.find((k) => !t.slots[k]);
+    if (!empty) {
+      toast('자리가 다 찼어요 — 빈 그릇을 먼저 치워요', 'warn', 2400);
+      return;
+    }
+    slot = empty;
+    autoDish = drink ? '컵' : '그릇';   // 담을 그릇이 없으면 알맞은 그릇을 바로 놓고 담는다
+  }
+  pushHistory('table');
+  if (autoDish) t.slots[slot] = { id: uid('dish'), kind: autoDish, foods: [] };
+  const dish = t.slots[slot];
+  const food = dish.foods.find((f) => f.name === word);
+  if (food) food.qty = clamp(food.qty + 2, 0, 6);
+  else dish.foods.push({ name: word, qty: 2 });
+  t.started = true;
+  t.focus = null;
+  S.sel = { kind: 'food', slot, name: word };
+  sayWord(word);
+  toast(`${labelOf(slot)} ${dish.kind}에 ${word}을(를) 담았어요`, 'ok', 1800);
+  render();
 }
 
 function tableSelectedFood() {
@@ -2278,7 +2559,7 @@ function tablePlace(slotKey) {
   toast('식탁에는 식기와 음식만 올려요', 'warn', 2000);
 }
 
-function tableEat(drink = false) {
+function tableEat(drink = false, { tap = false } = {}) {
   const food = tableSelectedFood();
   if (!food) {
     toast('먹을 음식을 먼저 골라요', 'warn', 2200);
@@ -2291,11 +2572,12 @@ function tableEat(drink = false) {
   pushHistory('table');
   food.qty -= 1;
   sayWord(drink ? '마시다' : '먹다');
+  const yum = tap ? '냠냠! ' : '';
   if (food.qty === 0) {
     S.table.stain = true;
-    toast(`${food.name}을(를) 다 먹었어요 — 빈 그릇이에요`, 'ok', 2200);
+    toast(`${yum}${food.name}을(를) 다 먹었어요 — 빈 그릇이에요`, 'ok', 2200);
   } else {
-    toast(`${food.name} 한 번 ${drink ? '마셨어요' : '먹었어요'} — ${food.qty} 남았어요`, 'ok', 1800);
+    toast(`${yum}${food.name} 한 번 ${drink ? '마셨어요' : '먹었어요'} — ${food.qty} 남았어요`, 'ok', 1800);
   }
   render();
 }
@@ -2323,7 +2605,7 @@ function tableShare() {
   render();
 }
 
-function tableClear() {
+function tableClear({ tap = false } = {}) {
   const t = S.table;
   const slot = S.sel.slot;
   const dish = slot ? t.slots[slot] : null;
@@ -2341,6 +2623,7 @@ function tableClear() {
   t.slots[slot] = null;
   S.sel = {};
   sayWord('닦다');
+  toast(tap ? '다 먹어서 빈 그릇을 치웠어요' : '빈 그릇을 치웠어요', 'ok', 1800);
   render();
 }
 
@@ -2566,7 +2849,6 @@ function tickLife() {
   if (!S.area) return;
   if (S.area === 'stove') tickStove();
   else if (S.area === 'microwave') tickMicro();
-  else if (S.area === 'sink') tickSink();
 }
 
 function tickStove() {
@@ -2587,37 +2869,19 @@ function tickMicro() {
   m.remaining = Math.max(0, m.remaining - 4);   // 가상 시간 — 0.5초에 4초
   if (m.remaining === 0) {
     m.running = false;
+    m.open = true;   // 다 되면 문이 열려서, 아이가 안의 음식을 톡 눌러 바로 꺼낼 수 있다
     m.temp = clamp(m.temp + 1, 0, 2);
     m.notice = m.temp >= 2
       ? '🔥 뜨겁다! 어른에게 도와달라고 해요. 맨손으로 만지지 않아요.'
-      : `${m.food || '음식'}이(가) ${tempLabel(m.temp)}해졌어요. 문을 열고 꺼내요.`;
+      : `${m.food || '음식'}이(가) ${tempLabel(m.temp)}해졌어요. 음식을 톡 눌러 꺼내요.`;
     toast(`다 됐어요! ${tempLabel(m.temp)}`, 'ok', 2600);
     sayLine('다 됐어요');
+    render();   // 문이 열린 모습까지 한 번에 다시 그린다
+    checkDirect();
+    return;
   }
   patchMicro();
   checkDirect();
-}
-
-// 흐르는 물 아래에 둔 그릇은 시간이 지나면서 거품이 헹궈진다 (2초에 한 단계).
-// 문지른 직후에는 거품이 그대로 보이고, 물에 오래 두면 깨끗해진다.
-function tickSink() {
-  const sk = S.sink;
-  const item = sinkSelected();
-  if (!sk.water || !item || item.place !== 'basin' || item.foam <= 0) {
-    sk.items.forEach((i) => { i.contact = 0; });
-    return;
-  }
-  item.contact = (item.contact || 0) + 1;
-  if (item.contact < 4) return;
-  item.contact = 0;
-  item.foam -= 1;
-  if (item.foam === 0) item.dirt = 0;
-  patchSink();
-  if (item.foam === 0) {
-    sayWord('깨끗하다');
-    toast(`${item.word}이(가) 깨끗해졌어요`, 'ok', 1800);
-    checkDirect();
-  }
 }
 
 /* 화면을 통째로 다시 그리지 않고 숫자·배지만 갱신한다 (애니메이션 유지) */
@@ -2655,11 +2919,17 @@ function patchMicro() {
   const btn = document.querySelector('#view-life .life-micro-bubble');
   if (btn) btn.classList.toggle('is-on', m.running);
   const microEl = document.querySelector('#view-life .life-micro');
-  if (microEl) microEl.classList.toggle('is-running', m.running);
+  if (microEl) {
+    microEl.classList.toggle('is-running', m.running);
+    microEl.classList.toggle('is-open', m.open);
+  }
   const turntable = document.querySelector('#view-life .life-micro-turntable');
   if (turntable) turntable.classList.toggle('is-spinning', m.running);
   const cav = document.querySelector('#view-life .life-micro-cavity');
-  if (cav) cav.classList.toggle('is-running', m.running);
+  if (cav) {
+    cav.classList.toggle('is-running', m.running);
+    cav.classList.toggle('is-open', m.open);
+  }
   const temp = document.querySelector('#view-life .life-temp-badge');
   if (temp) {
     temp.dataset.temp = String(m.temp);
