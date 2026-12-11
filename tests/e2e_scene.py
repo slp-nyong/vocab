@@ -159,11 +159,11 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=15 를 불러옴", "js/app.js?v=15" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=16 를 불러옴", "js/app.js?v=16" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=13" in src or "?v=14" in src]
+    stale = [f"{n}.js" for n, src in js_sources.items() if any(f"?v={v}" in src for v in (12, 13, 14, 15))]
     check("모든 모듈 import 체인에 옛 캐시 버스터(?v=13·14) 없음", not stale, str(stale))
     check("주방 기본 배경 전자레인지 반영으로 SEED_VERSION·ART_VERSION = 8",
           "export const SEED_VERSION = 8" in js_sources["seed"] and "export const ART_VERSION = 8" in js_sources["seed"],
@@ -798,7 +798,7 @@ def main():
         page.wait_for_timeout(400)
         rate = page.evaluate("window.__audioLog.length && window.__audioLog[window.__audioLog.length-1].rate")
         check("음성 속도 0.75x 반영", rate is not None and abs(rate - 0.75) < 0.01, str(rate))
-        page.select_option(".scene-rate", "0.95")
+        page.select_option(".scene-rate", "1")
         page.wait_for_timeout(200)
 
         page.click('.scene-size[data-size="대"]')

@@ -359,9 +359,9 @@ def main():
         scroll_before = page.evaluate("window.scrollY")
         played = audio_log(page)
         speech = speech_log(page)
-        check("카드 클릭 → 사과 이름 음성 파일 재생(w_voc_seed_73328_31.mp3 · 0.95x)",
+        check("카드 클릭 → 사과 이름 음성 파일 재생(w_voc_seed_73328_31.mp3 · 1.00x)",
               bool(played) and played[-1]["src"].endswith("w_voc_seed_73328_31.mp3")
-              and abs(played[-1]["rate"] - 0.95) < 0.01, str(played[-2:]))
+              and abs(played[-1]["rate"] - 1.0) < 0.01, str(played[-2:]))
         check("카드 클릭 → 재생 기록 '사과'가 자연 음성(audio)으로",
               bool(speech) and speech[-1]["text"] == "사과" and speech[-1]["via"] == "audio"
               and speech[-1]["url"].endswith("w_voc_seed_73328_31.mp3"), str(speech[-1:]))
@@ -499,7 +499,7 @@ def main():
         check("음성 속도 '느리게 0.75x' 반영", rate is not None and abs(rate - 0.75) < 0.01, str(rate))
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
-        page.select_option(".learn-rate", "0.95")
+        page.select_option(".learn-rate", "1")
         page.wait_for_timeout(200)
 
         # 설정 유지 확인 (어휘명 OFF · 1개 · 속도)
@@ -517,7 +517,7 @@ def main():
               and page.eval_on_selector(".learn-rate", "s => s.value") == "1.15")
         page.click(".learn-toggle-name")
         page.click('.learn-count[data-count="all"]')
-        page.select_option(".learn-rate", "0.95")
+        page.select_option(".learn-rate", "1")
         page.wait_for_timeout(400)
 
         # ---------------------------------------------------------------

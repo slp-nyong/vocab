@@ -9,10 +9,10 @@ import {
 import {
   store, defaultImageUrl, stateImageUrl,
   loadSavedScenes, saveSavedScene, deleteSavedScene, getSceneSettings, saveSceneSettings,
-} from './db.js?v=15';
+} from './db.js?v=16';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=15';
+import { speakLine, stopSpeech } from './learn.js?v=16';
 
 /* ------------------------------------------------------------------ */
 /* 상수 · 기본값                                                       */
@@ -24,7 +24,7 @@ const STAGE_RATIO = 3 / 2;
 const SIZE_PRESETS = { 소: 0.12, 중: 0.18, 대: 0.26 };
 const RATE_OPTIONS = [
   { value: 0.75, label: '느리게 0.75x' },
-  { value: 0.95, label: '보통 0.95x' },
+  { value: 1, label: '보통 1.00x' },
   { value: 1.15, label: '빠르게 1.15x' },
 ];
 const SHEET_TYPES = [
@@ -45,7 +45,7 @@ function defaultSettings() {
   return {
     showName: true,
     tts: true,
-    rate: 0.95,
+    rate: 1.0,
     defaultSize: '중',
     childMode: false,
     allow: { add: true, size: false, rotate: false, layer: false, duplicate: false, delete: false, state: false },
@@ -108,7 +108,7 @@ async function ensureSettings() {
   try { saved = await getSceneSettings(); } catch { saved = null; }
   const merged = { ...defaultSettings(), ...(saved || {}) };
   merged.allow = { ...defaultSettings().allow, ...(saved?.allow || {}) };
-  merged.rate = RATE_OPTIONS.some((o) => o.value === Number(merged.rate)) ? Number(merged.rate) : 0.95;
+  merged.rate = RATE_OPTIONS.some((o) => o.value === Number(merged.rate)) ? Number(merged.rate) : 1.0;
   merged.defaultSize = SIZE_PRESETS[merged.defaultSize] ? merged.defaultSize : '중';
   merged.showName = Boolean(merged.showName);
   merged.tts = Boolean(merged.tts);

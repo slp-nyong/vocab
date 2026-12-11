@@ -1,19 +1,21 @@
-"""어휘 놀이터 · ③ 생활 속 어휘(Phase 4) E2E 검증 (2026-12-11 · 원터치 단순화)
+"""어휘 놀이터 · ③ 생활 속 어휘(Phase 4) E2E 검증 (2026-12-11 · 냉장고 양문형·터치 중심)
 
 기획서 9장 '생활 속 어휘'가 로컬/실서버에서 그대로 동작하는지 확인한다.
-이번 판은 취학전·장애 아동 눈높이의 '원터치 직관 조작'과 도마 5종 축소를 검증한다.
+이번 판은 냉장고 양문형 외형·아래 조작 버튼 제거(톡·끌기 중심)·문 소리 '문 열어요/문 닫아요'·
+보통 음성 속도 1.00x·지시 수행 빈 상태 시작을 검증한다.
 
 1) 진입 — ③ 탭에서 주방 메인(배경 + 6개 핫스팟 + 6개 카드)
 2) 모드 전환 — 자유 조작 / 지시 수행, 지시 카드·음성(mp3)·완료 뒤 [다음 지시] 수동 넘김
-3) 냉장고 — 아래 음식 톡 → 문이 열리며 빈 칸(위→가운데→아래)에 바로 넣기, 안 음식 톡 → 바로 꺼내기,
-   칸 버튼·끌기·꺼내기 버튼 호환, 실행 취소·초기화
+3) 냉장고 — 양문(문짝 2·손잡이 2)·아래 버튼 없음, 문짝 톡으로 열고 닫기(l_37·l_38),
+   칸을 먼저 톡 → 그 칸에 넣기·칸 취소, 트레이·냉장고 안 음식 끌기, 안 음식 톡 → 꺼내기,
+   꺼낸 음식 톡 → 다시 넣기, 실행 취소·초기화, 지시 수행 전환 시 빈 냉장고에서 시작
 4) 싱크대 — 아래 그릇 톡 → 개수대에 바로, 그릇 톡마다 더러움 → 거품 → 헹굼 → 깨끗(건조대),
    선택 없이도 하단 버튼이 첫 그릇에 적용
 5) 도마 — 재료 5종만, 통째 톡 → 두 조각 → 네 조각, 다 잘린 조각 톡 → 접시, 접시 톡 → 도마,
    칼 버튼(선택 없이 안 잘린 것부터)·칼 끌기·모두 담기
 6) 가스레인지 — 냄비 없이 음식 톡 → 기본 냄비 자동, 음식 톡 → 불 켜짐·익기, 다 익은 음식 톡 → 그릇
 7) 전자레인지 — 음식 톡 → 문 열리며 기본 접시에 담겨 들어감, 10·30·60초 톡 → 문 닫고 바로 데우기,
-   다 되면 문이 열리고 음식 톡 → 꺼내기, 금속 거부 안전 안내
+   다 되면 문이 열리고 음식 톡 → 꺼내기, 금속 거부 안전 안내, 이미 닫힌 문 지시는 다시 해야 완료
 8) 식탁 — 식기·음식 톡 → 빈 자리 순서대로, 담긴 음식 톡 → 냠냠 먹기, 다 먹으면 톡 → 치우기,
    자리를 먼저 누르면 그 자리에 놓기
 9) PC(1280)·아이패드(768)·아이폰(390) 레이아웃 · 가로 넘침 없음 · 콘솔/네트워크 오류 0
@@ -87,6 +89,11 @@ MEDIA_STUB = SPEECH_STUB + AUDIO_STUB
 
 def toast_text(page):
     return page.inner_text("#toast") if page.locator("#toast").count() else ""
+
+
+def reset_logs(page):
+    page.evaluate("() => { window.__audioLog = []; window.__spoken = []; }")
+    page.wait_for_timeout(120)
 
 
 def open_life(page):
@@ -201,18 +208,23 @@ def main():
     # 배포본 캐시 버스터 · 기존 자료 유지
     # ---------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=15 를 불러옴", "js/app.js?v=15" in html,
+    check("index.html 이 js/app.js?v=16 를 불러옴", "js/app.js?v=16" in html,
           html[html.find("app.js") - 40:html.find("app.js") + 30])
-    check("style.css 도 ?v=15", "css/style.css?v=15" in html)
+    check("style.css 도 ?v=16", "css/style.css?v=16" in html)
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=13" in src or "?v=14" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=13·14) 없음", not stale, str(stale))
+    stale = [f"{n}.js" for n, src in js_sources.items() if any(f"?v={v}" in src for v in (12, 13, 14, 15))]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=12~15) 없음", not stale, str(stale))
     check("js/life.js 가 배포본에 있음", len(js_sources["life"]) > 20000)
-    check("생활 속 어휘 지시·안내 음성 36개 매핑", js_sources["learn"].count("'l_") >= 36,
+    check("생활 속 어휘 지시·안내 음성 38개 매핑 (문 열어요·문 닫아요 포함)", js_sources["learn"].count("'l_") >= 38,
           str(js_sources["learn"].count("'l_")))
-    for i in range(1, 37):
+    check("보통 음성 속도는 1.00x (0.95 아님)",
+          "{ value: 1, label: '보통 1.00x' }" in js_sources["learn"]
+          and "{ value: 1, label: '보통 1.00x' }" in js_sources["life"]
+          and "0.95" not in js_sources["life"],
+          "life/learn RATE_OPTIONS 확인 필요")
+    for i in range(1, 39):
         url = base + f"assets/audio/l_{i:02d}.mp3"
         try:
             head = urllib.request.urlopen(url, timeout=20).read()
@@ -268,14 +280,38 @@ def main():
         check("자유 조작 모드로 복귀 — 지시 카드 숨김", page.locator(".life-direct[hidden]").count() == 1)
 
         # ---------------------------------------------------------------
-        # 3. 냉장고 — 원터치
+        # 3. 냉장고 — 양문형 · 아래 조작 버튼 없이 톡·끌기
         # ---------------------------------------------------------------
         open_area(page, "fridge")
         check("냉장고 활동 — 위·가운데·아래칸 3개", page.locator(".life-shelf").count() == 3)
         check("냉장고에 넣을 음식 트레이 12개", page.locator(".life-tray-item").count() == 12,
               f"n={page.locator('.life-tray-item').count()}")
-        check("대체 버튼 5개", page.locator(".life-big-btn").count() >= 5)
+        check("아래 조작 버튼 박스가 없음 (.life-actions·대체 버튼 0개)",
+              page.locator(".life-actions").count() == 0 and page.locator(".life-big-btn").count() == 0,
+              f"actions={page.locator('.life-actions').count()} big={page.locator('.life-big-btn').count()}")
+        check("양문형 — 문 2짝 + 손잡이 2개", page.locator(".life-fridge-door").count() == 2
+              and page.locator(".life-fridge-handle").count() == 2)
         check("처음엔 문이 닫혀 있음", page.locator(".life-fridge.is-open").count() == 0)
+        check("닫힌 문에 '톡' 안내가 있음", page.locator(".life-fridge-tap").count() == 1)
+        check("음식 고르기가 냉장고 옆(PC)·바로 아래(폰)에 있음",
+              page.locator(".life-fridge-pick").count() == 1)
+        reset_logs(page)
+        page.click(".life-fridge-door.is-right")
+        page.wait_for_timeout(500)
+        audio = page.evaluate("window.__audioLog") or []
+        check("문짝을 톡 누르면 열림", page.locator(".life-fridge.is-open").count() == 1)
+        check("여는 소리는 '문 열어요' (l_37.mp3 · 1.00x)",
+              any("assets/audio/l_37.mp3" in (a.get("src") or "") for a in audio)
+              and abs(audio[-1].get("rate", 0) - 1.0) < 0.01, str(audio[-2:]))
+        check("열린 문짝에 '닫기' 표시가 보임",
+              page.locator(".life-fridge.is-open .life-fridge-door-label").count() == 2)
+        reset_logs(page)
+        page.click(".life-fridge-door.is-left")
+        page.wait_for_timeout(500)
+        audio = page.evaluate("window.__audioLog") or []
+        check("열린 문짝을 톡 누르면 닫힘", page.locator(".life-fridge.is-open").count() == 0)
+        check("닫는 소리는 '문 닫아요' (l_38.mp3)",
+              any("assets/audio/l_38.mp3" in (a.get("src") or "") for a in audio), str(audio[-2:]))
         page.click('.life-tray-item[data-word="사과"]')
         page.wait_for_timeout(500)
         check("문이 닫혀 있어도 음식을 톡 누르면 문이 열리고 위칸에 바로 들어감",
@@ -293,55 +329,91 @@ def main():
         check("세 번째 음식은 아래칸에 들어감",
               page.locator('.life-shelf[data-slot="bot"] .life-fridge-item[data-word="당근"]').count() == 1,
               toast_text(page)[-70:])
-        page.click('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]')
+        # 칸을 먼저 골라 두고 음식 톡
+        page.click('.life-shelf[data-slot="mid"]')
+        page.wait_for_timeout(350)
+        check("칸을 톡 누르면 '넣을 칸'으로 골라짐 (강조 + 안내)",
+              page.locator(".life-shelf.is-target").count() == 1
+              and page.locator('.life-shelf[data-slot="mid"].is-target').count() == 1
+              and "여기에 넣어요" in page.inner_text('.life-shelf[data-slot="mid"]'),
+              page.inner_text('.life-shelf[data-slot="mid"]')[:60])
+        check("고른 칸이 음식 고르기 제목에도 표시됨", "→ 가운데칸" in page.inner_text(".life-fridge-pick"),
+              page.inner_text(".life-fridge-pick")[:80])
+        page.click('.life-tray-item[data-word="주스"]')
+        page.wait_for_timeout(500)
+        check("고른 칸(가운데)에 음식이 들어감 — 첫 빈 칸이 아니라 고른 칸",
+              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="주스"]').count() == 1
+              and page.locator('.life-shelf[data-slot="bot"] .life-fridge-item').count() == 1,
+              toast_text(page)[-70:])
+        check("음식이 들어가면 칸 강조가 풀림 (한 번만 쓰는 칸 고르기)",
+              page.locator(".life-shelf.is-target").count() == 0
+              and page.locator(".life-pick-clear").count() == 0)
+        page.click('.life-shelf[data-slot="mid"]')
+        page.wait_for_timeout(300)
+        page.click(".life-pick-clear")
+        page.wait_for_timeout(300)
+        check("칸 고르기 취소 — 강조가 사라짐", page.locator(".life-shelf.is-target").count() == 0)
+        # 끌기 — 트레이 → 칸
+        drag_to(page, '.life-tray-item[data-word="빵"]', '.life-shelf[data-slot="bot"]')
+        check("아래 음식을 칸으로 끌어다 놓으면 그 칸에 들어감",
+              page.locator('.life-shelf[data-slot="bot"] .life-fridge-item[data-word="빵"]').count() == 1,
+              toast_text(page)[-70:])
+        # 끌기 — 냉장고 안 음식을 다른 칸으로
+        drag_to(page, '.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]', '.life-shelf[data-slot="mid"]')
+        check("냉장고 안 음식을 끌어 다른 칸으로 옮기기",
+              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="사과"]').count() == 1,
+              toast_text(page)[-70:])
+        # 냉장고 안 음식 톡 → 꺼냄 (가운데칸 우유)
+        page.click('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="우유"]')
         page.wait_for_timeout(450)
         check("냉장고 안 음식을 톡 누르면 바로 꺼내짐",
               page.locator(".life-bench-item").count() == 1
-              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item').count() == 0,
+              and page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="우유"]').count() == 0,
               toast_text(page)[-70:])
         page.click(".life-bench-item")
         page.wait_for_timeout(450)
         check("꺼낸 음식을 톡 누르면 빈 칸으로 다시 들어감",
               page.locator(".life-bench-item").count() == 0
-              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]').count() == 1)
+              and page.locator('.life-shelf[data-slot="top"] .life-fridge-item[data-word="우유"]').count() == 1)
+        # 끌기 — 냉장고 안 음식을 꺼낸 음식 자리로
+        drag_to(page, '.life-shelf[data-slot="bot"] .life-fridge-item[data-word="빵"]', ".life-bench")
+        check("냉장고 안 음식을 꺼낸 음식 자리로 끌어내기",
+              page.locator(".life-bench-item").count() == 1
+              and page.locator('.life-shelf[data-slot="bot"] .life-fridge-item[data-word="빵"]').count() == 0,
+              toast_text(page)[-70:])
         page.click(".life-undo")
         page.wait_for_timeout(400)
-        check("실행 취소 — 되돌리기 동작", page.locator(".life-bench-item").count() == 1, toast_text(page)[-60:])
+        check("실행 취소 — 되돌리기 동작", page.locator(".life-bench-item").count() == 0, toast_text(page)[-60:])
         page.click(".life-reset")
         page.wait_for_timeout(450)
         check("이 활동 초기화 — 빈 냉장고 · 문 닫힘",
               page.locator(".life-fridge-item").count() == 0 and page.locator(".life-fridge.is-open").count() == 0)
-        # 칸 버튼·끌기 호환
+        page.click('.life-tray-item[data-word="빵"]')
+        page.wait_for_timeout(450)
+        check("초기화 뒤에도 음식 톡 → 문이 열리고 들어감", page.locator(".life-fridge.is-open").count() == 1)
+
+        # 3-2. 지시 수행 — 냉장고 (빈 상태에서 시작 · 완료해도 [다음 지시]를 눌러야 넘어간다)
         page.click('.life-tray-item[data-word="사과"]')
-        page.wait_for_timeout(400)
-        drag_to(page, '.life-shelf[data-slot="top"] .life-fridge-item[data-word="사과"]', '.life-shelf[data-slot="mid"]')
-        check("냉장고 안 음식을 끌어 다른 칸으로 옮기기",
-              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="사과"]').count() == 1,
-              toast_text(page)[-70:])
+        page.wait_for_timeout(300)
         page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(400)
-        page.click('.life-shelf[data-slot="top"] .life-fridge-item[data-word="우유"]')
-        page.wait_for_timeout(300)
-        page.click('.life-big-btn[data-act="door"]')
-        page.wait_for_timeout(400)
-        check("문 닫기 버튼 호환", page.locator(".life-fridge.is-open").count() == 0)
-        page.click('.life-tray-item[data-word="빵"]')
-        page.wait_for_timeout(400)
-        check("문을 닫아도 다음 음식 톡에 다시 열림", page.locator(".life-fridge.is-open").count() == 1)
-
-        # 3-2. 지시 수행 — 냉장고 (완료해도 저절로 넘어가지 않고 [다음 지시]를 눌러야 넘어간다)
+        check("전환 전 자유 조작 상태 — 냉장고에 음식이 남아 있음",
+              page.locator(".life-fridge-item").count() == 3, f"n={page.locator('.life-fridge-item').count()}")
         page.click('.life-mode[data-mode="direct"]')
-        page.wait_for_timeout(300)
-        page.click(".life-reset")
-        page.wait_for_timeout(700)
+        page.wait_for_timeout(800)
+        check("지시 수행으로 바꾸면 활동이 빈 상태로 리셋됨 (남은 음식 0)",
+              page.locator(".life-fridge-item").count() == 0 and page.locator(".life-bench-item").count() == 0,
+              f"n={page.locator('.life-fridge-item').count()}")
+        check("빈 상태라 지시가 이미 완료로 뜨지 않음", page.locator(".life-direct-praise-badge").count() == 0
+              and page.locator(".life-direct-wait").count() == 0)
         check("지시 수행 — 첫 지시 표시", "냉장고 문을 열어" in page.inner_text(".life-direct-text"),
               page.inner_text(".life-direct-text"))
         audio = page.evaluate("window.__audioLog") or []
         check("지시 음성 — 자연 음성 mp3 재생 (l_01.mp3)",
               any("assets/audio/l_01.mp3" in (a.get("src") or "") for a in audio), str(audio[-2:]))
-        page.click('.life-tray-item[data-word="사과"]')
-        page.wait_for_timeout(1200)
-        check("음식 톡으로도 '문 열기' 지시가 해결됨", page.locator(".life-direct-praise-badge").count() == 1,
+        page.click(".life-fridge-door.is-right")
+        page.wait_for_timeout(600)
+        check("문짝 톡으로 '문 열기' 지시가 해결됨", page.locator(".life-direct-praise-badge").count() == 1,
               page.inner_text(".life-direct"))
         check("지시를 해내도 자동으로 넘어가지 않음", "지시 1 / 4" in page.inner_text(".life-direct-step"),
               page.inner_text(".life-direct-step"))
@@ -358,17 +430,26 @@ def main():
         page.wait_for_timeout(600)
         check("[다음 지시] 버튼을 눌러야 지시 2로 넘어감", "지시 2 / 4" in page.inner_text(".life-direct-step"),
               page.inner_text(".life-direct-step"))
-        page.click('.life-tray-item[data-word="우유"]')
+        check("지시 2는 아직 완료가 아님 (빈 냉장고에서 시작)", page.locator(".life-direct-praise-badge").count() == 0)
+        page.click('.life-shelf[data-slot="top"]')
+        page.wait_for_timeout(300)
+        page.click('.life-tray-item[data-word="사과"]')
         page.wait_for_timeout(500)
+        check("칸을 고르고 사과 톡 → 지시 2 완료", page.locator(".life-direct-praise-badge").count() == 1,
+              toast_text(page)[-60:])
         page.click(".life-direct-next")
         page.wait_for_timeout(400)
-        page.click('.life-tray-item[data-word="당근"]')
+        page.click('.life-tray-item[data-word="우유"]')
         page.wait_for_timeout(500)
+        check("지시 3 — 우유가 가운데칸에 들어가 완료",
+              page.locator('.life-shelf[data-slot="mid"] .life-fridge-item[data-word="우유"]').count() == 1
+              and page.locator(".life-direct-praise-badge").count() == 1,
+              toast_text(page)[-60:])
         page.click(".life-direct-next")
         page.wait_for_timeout(400)
         check("지시 4 — 문 닫기", "지시 4 / 4" in page.inner_text(".life-direct-step"),
               page.inner_text(".life-direct-step"))
-        page.click('.life-big-btn[data-act="door"]')
+        page.click(".life-fridge-door.is-left")
         page.wait_for_timeout(700)
         page.click(".life-direct-next")
         page.wait_for_timeout(600)
@@ -603,6 +684,23 @@ def main():
               page.inner_text(".life-temp-badge"))
         page.click(".life-reset")
         page.wait_for_timeout(350)
+        # 지시 수행 — 이미 닫힌 문 지시는 '다시 해야' 완료 (남은 상태로 이미 완료되지 않음)
+        page.click('.life-mode[data-mode="direct"]')
+        page.wait_for_timeout(500)
+        page.select_option(".life-direct-pick", "2")
+        page.wait_for_timeout(500)
+        check("지시 '문을 닫아 보세요' — 이미 닫혀 있으면 완료로 치지 않고 안내를 띄움",
+              page.locator(".life-direct-praise-badge").count() == 0
+              and page.locator(".life-direct-wait").count() == 1,
+              page.inner_text(".life-direct"))
+        page.click(".life-micro-door")
+        page.wait_for_timeout(500)
+        page.click(".life-micro-door")
+        page.wait_for_timeout(600)
+        check("문을 열었다 다시 닫으면 그때 완료 표시", page.locator(".life-direct-praise-badge").count() == 1,
+              page.inner_text(".life-direct"))
+        page.click('.life-mode[data-mode="free"]')
+        page.wait_for_timeout(300)
 
         # ---------------------------------------------------------------
         # 8. 식탁 — 원터치
@@ -702,16 +800,28 @@ def main():
                 page.wait_for_timeout(450)
                 check(f"{label} {area} 가로 넘침 없음", overflow(page) <= 1, str(overflow(page)))
                 layout = page.evaluate("""() => {
-                  const a = document.querySelector('.life-actions').getBoundingClientRect();
+                  const act = document.querySelector('.life-actions');
                   const side = document.querySelector('.life-side').getBoundingClientRect();
+                  const pick = document.querySelector('.life-fridge-pick');
+                  const chips = document.querySelector('.life-chips-row');
                   const btns = [...document.querySelectorAll('.life-big-btn')].map(b => Math.round(b.getBoundingClientRect().x));
-                  return { actionsBeforeSide: a.top < side.top, cols: new Set(btns).size, n: btns.length };
+                  return {
+                    hasActions: Boolean(act),
+                    actionsBeforeSide: act ? act.getBoundingClientRect().top < side.top : true,
+                    pickBeforeChips: pick && chips ? pick.getBoundingClientRect().top < chips.getBoundingClientRect().top : true,
+                    cols: new Set(btns).size, n: btns.length,
+                  };
                 }""")
-                if label in ("phone", "ipad"):
+                if area == "fridge":
+                    check(f"{label} fridge 는 아래 조작 버튼 없이 톡·끌기",
+                          not layout["hasActions"] and layout["n"] == 0, str(layout))
+                    if label in ("phone", "ipad"):
+                        check(f"{label} fridge 음식 고르기가 냉장고·상태보다 먼저", layout["pickBeforeChips"], str(layout))
+                elif label in ("phone", "ipad"):
                     check(f"{label} {area} 조작 버튼이 재료 고르기보다 위", layout["actionsBeforeSide"], str(layout))
                 check(f"{label} {area} 상태는 1~2줄 요약 칩",
                       page.locator(".life-chips-row").count() == 1 and page.locator(".life-status").count() == 0)
-                if label == "phone":
+                if label == "phone" and area != "fridge":
                     check(f"phone {area} 조작 버튼 2~3열 컴팩트 배치", layout["cols"] in (2, 3), str(layout))
                 page.evaluate("window.scrollTo(0, 0)")
                 page.wait_for_timeout(250)

@@ -2300,6 +2300,8 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 }
 .life-mode.active { background: #fff; border-color: var(--line-strong); color: var(--ink); box-shadow: var(--shadow-sm); }
 .life-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.life-edit-group { display: inline-flex; gap: 6px; align-items: center; flex: 0 0 auto; }
+.life-edit-group .btn { flex: 0 0 auto; }
 .life-tools .select { width: auto; min-width: 128px; }
 .life-toolbar .btn:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -2322,6 +2324,10 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 .life-direct-praise-badge {
   font-size: 14px; font-weight: 900; color: #1d7a63; background: #e5f6ee;
   border: 1px solid #b7e6d3; padding: 8px 12px; border-radius: 12px;
+}
+.life-direct-wait {
+  margin: 0; padding: 7px 11px; border-radius: 10px; background: #fff5e3; border: 1px solid #f2d8a8;
+  font-size: 12px; font-weight: 700; color: #9a6114; line-height: 1.5; word-break: keep-all;
 }
 .life-direct-next {
   flex: 1 1 170px; min-height: 52px; font-size: 16.5px; font-weight: 900; border-radius: 14px;
@@ -2463,44 +2469,120 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 .life-bench-item { border-radius: 10px; padding: 4px; }
 .life-bench-item.is-selected { background: var(--brand-soft); outline: 2px solid var(--brand); }
 
-/* ---------- 냉장고 ---------- */
-.life-fridge { width: 100%; max-width: 520px; margin: 0 auto; }
+/* ---------- 냉장고 (양문형 · 톡·끌기 조작) ---------- */
+.life-fridge { width: 100%; max-width: 560px; margin: 0 auto; display: grid; gap: 8px; min-width: 0; }
 .life-fridge-shell {
   position: relative; aspect-ratio: 4 / 5; min-height: 300px; max-height: 470px; border-radius: 24px;
   background: linear-gradient(160deg, #f4f8fa, #dbe6ec); border: 3px solid #cfdde5; overflow: hidden;
   box-shadow: inset 0 0 0 6px #eef4f7, var(--shadow-md);
 }
 .life-fridge-cavity {
-  position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 7px;
+  position: absolute; top: 12px; bottom: 12px; left: 12px; right: 12px;
+  display: flex; flex-direction: column; gap: 7px;
   border-radius: 14px; padding: 4px;
   background: linear-gradient(170deg, #eaf5fa, #d9e9f1);
   box-shadow: inset 0 0 26px rgba(60, 90, 100, .18);
+  transition: left .38s ease, right .38s ease;
 }
+.life-fridge.is-open .life-fridge-cavity { left: 34px; right: 34px; }
 .life-fridge-light { position: absolute; inset: 0; background: radial-gradient(120% 60% at 50% 0%, rgba(255,255,255,.85), rgba(255,255,255,0) 70%); pointer-events: none; }
 .life-fridge-shelf-rail { display: none; }
 .life-shelf {
   position: relative; flex: 1 1 0; min-height: 0; border-radius: 12px; padding: 20px 8px 6px;
   background: rgba(255,255,255,.72); border: 1px solid #d9e6ed; border-bottom: 4px solid #c9dae3;
   display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; align-items: flex-start;
+  cursor: pointer; transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.life-shelf:hover { background: rgba(255,255,255,.92); }
+.life-shelf.is-target {
+  background: #fff6fa; border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(226,100,138,.20) inset;
 }
 .life-shelf-label { position: absolute; left: 8px; top: 3px; font-size: 11px; color: #5d7480; font-weight: 700; }
 .life-shelf-label b { color: var(--brand-deep); }
+.life-shelf-tap {
+  position: absolute; right: 8px; top: 3px; padding: 0 7px; border-radius: 999px;
+  border: 1px dashed rgba(226,100,138,.55); color: var(--brand-deep);
+  font-size: 10.5px; font-weight: 800; line-height: 1.5;
+}
+.life-shelf-target {
+  position: absolute; right: 8px; top: 3px; padding: 0 8px; border-radius: 999px;
+  background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 1.6;
+  box-shadow: 0 2px 6px rgba(226,100,138,.28);
+}
 .life-shelf-items { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; align-items: flex-start; width: 100%; }
 .life-fridge-item { display: grid; justify-items: center; gap: 1px; width: 62px; padding: 2px; border-radius: 10px; cursor: grab; touch-action: none; }
 .life-fridge-item.is-selected { background: #fff0f5; outline: 2px solid var(--brand); }
 .life-fridge-item-img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
 .life-fridge-item-name { font-size: 10px; font-weight: 700; color: #3f5762; }
+
+/* 문 — 닫히면 좌우 양문(가운데 세로 이음선 + 손잡이 2개), 열리면 양옆으로 얇게 접힌다. */
 .life-fridge-door {
-  position: absolute; inset: 0; z-index: 3; border: 0; cursor: pointer; font: inherit;
-  background: linear-gradient(145deg, #f7fbfd, #cfdee6 60%, #c2d4de);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  transform-origin: left center; transition: transform .35s ease, opacity .3s ease;
+  position: absolute; top: 0; bottom: 0; width: 50%; z-index: 3; border: 0; padding: 0;
+  cursor: pointer; font: inherit; display: flex; align-items: center;
+  background: linear-gradient(145deg, #f9fcfd, #d3e1e9 55%, #c3d6e0);
+  transition: width .38s ease, background .3s ease, box-shadow .3s ease, border-radius .3s ease;
 }
-.life-fridge.is-open .life-fridge-door { transform: scaleX(.09); opacity: .85; }
-.life-fridge.is-open .life-fridge-door-text { opacity: 0; }
-.life-fridge-handle { width: 12px; height: 96px; border-radius: 8px; background: linear-gradient(90deg, #b9ccd6, #eaf3f7, #b9ccd6); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
-.life-fridge-door-text { font-size: 15px; font-weight: 800; color: #46606c; }
+.life-fridge-door.is-left { left: 0; justify-content: flex-end; border-radius: 21px 3px 3px 21px; box-shadow: inset -12px 0 18px -14px rgba(40, 70, 85, .6); }
+.life-fridge-door.is-right { right: 0; justify-content: flex-start; border-radius: 3px 21px 21px 3px; box-shadow: inset 12px 0 18px -14px rgba(40, 70, 85, .6); }
+.life-fridge-door::after { content: ''; position: absolute; top: 0; bottom: 0; width: 1px; background: #a3b7c3; }
+.life-fridge-door.is-left::after { right: 0; }
+.life-fridge-door.is-right::after { left: 0; }
+.life-fridge-door:hover { background: linear-gradient(145deg, #ffffff, #dde9ef 55%, #cddfe8); }
+.life-fridge-handle {
+  width: 11px; height: 118px; border-radius: 7px;
+  background: linear-gradient(90deg, #a9bdc8, #eef7fa 45%, #b8cbd5);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+.life-fridge-door.is-left .life-fridge-handle { margin-right: 12px; }
+.life-fridge-door.is-right .life-fridge-handle { margin-left: 12px; }
+.life-fridge.is-open .life-fridge-door { width: 32px; justify-content: center; }
+.life-fridge.is-open .life-fridge-door.is-left { border-radius: 14px 4px 4px 14px; }
+.life-fridge.is-open .life-fridge-door.is-right { border-radius: 4px 14px 14px 4px; }
+.life-fridge.is-open .life-fridge-handle { display: none; }
+.life-fridge-door-label { display: none; }
+.life-fridge.is-open .life-fridge-door-label {
+  display: block; writing-mode: vertical-rl; text-orientation: upright;
+  font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #5d7480;
+}
+.life-fridge.is-open .life-fridge-shell::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(90deg, rgba(40, 70, 85, .22), rgba(255, 255, 255, 0) 10%, rgba(255, 255, 255, 0) 90%, rgba(40, 70, 85, .22));
+}
+.life-fridge-tap {
+  position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  padding: 7px 15px; border-radius: 999px; border: 1px solid rgba(226, 100, 138, .35);
+  background: rgba(255, 255, 255, .94); color: var(--brand-deep);
+  font-size: 13px; font-weight: 800; box-shadow: var(--shadow-sm); white-space: nowrap;
+}
+.life-fridge-hint {
+  margin: 0; display: flex; flex-wrap: wrap; gap: 1px 6px; justify-content: center; align-items: center;
+  font-size: 12px; line-height: 1.5; color: var(--ink-mute); text-align: center; word-break: keep-all;
+}
+.life-fridge-hint-sep { color: var(--line-strong); }
 .life-fridge:not(.is-open) .life-shelf { opacity: .55; filter: grayscale(.4); }
+
+/* 음식 고르기 — 냉장고 바로 아래 */
+.life-fridge-pick {
+  display: grid; gap: 8px; padding: 12px 14px; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.life-fridge-pick.is-targeting { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(226, 100, 138, .18), var(--shadow-sm); }
+.life-pick-slot {
+  display: inline-block; margin-left: 5px; padding: 1px 9px; border-radius: 999px;
+  background: var(--brand); color: #fff; font-size: 11px; font-weight: 800; vertical-align: middle;
+}
+.life-pick-clear {
+  border: 1px solid var(--brand); background: #fff; color: var(--brand-deep);
+  font: inherit; font-size: 11.5px; font-weight: 800; padding: 4px 11px; border-radius: 999px;
+  cursor: pointer; min-height: 30px;
+}
+.life-tray-fridge { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+.life-side-fridge { gap: 8px; }
+.life-side-fridge .life-fridge-pick { padding: 0; background: transparent; border: 0; box-shadow: none; }
+
+/* 이렇게 해요 — 짧은 조작 안내 */
+.life-tips { margin: 0; padding-left: 17px; display: grid; gap: 4px; font-size: 12px; line-height: 1.55; color: var(--ink-soft); word-break: keep-all; }
 
 /* ---------- 싱크대 ---------- */
 .life-sink-stage {
@@ -3022,6 +3104,8 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-mode { flex: 1 1 0; padding: 8px 4px; font-size: 12.5px; min-height: 38px; }
   .life-tools { width: 100%; gap: 5px; flex-wrap: wrap; }
   .life-tools .btn { flex: 0 1 auto; font-size: 10.5px; padding: 5px 6px; min-height: 32px; }
+  .life-edit-group { gap: 5px; }
+  .life-edit-group .btn { flex: 0 0 auto; font-size: 10.5px; padding: 5px 7px; }
   .life-tools .select { flex: 0 0 auto; min-width: 96px; font-size: 11.5px; }
   .life-tools .life-home { display: none; }   /* 활동 머리의 ← 주방 버튼과 같은 역할 */
   .life-spot[data-area="fridge"] { left: 12% !important; top: 50% !important; }
@@ -3061,7 +3145,8 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-wash-name { font-size: 10px; }
   .life-soap { width: 68px; }
   .life-rack { min-height: 52px; padding: 6px 8px; }
-  .life-fridge-shell { max-height: 340px; aspect-ratio: 3 / 4; }
+  .life-fridge-shell { max-height: 400px; aspect-ratio: 3 / 4; }
+  .life-fridge-hint { font-size: 11px; }
   .life-area-head { gap: 4px 8px; }
   .life-area-title { font-size: 17px; }
   .life-area-sub { display: none; }

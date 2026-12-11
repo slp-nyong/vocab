@@ -4,7 +4,7 @@
 // 모든 자료는 공통 DB(store.words / defaultImageUrl / assetsOfWord / stateLabel)를 그대로 쓴다.
 
 import { $, el, esc, toast, openModal } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=15';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=16';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 
@@ -18,7 +18,7 @@ const GOALS_KEY = 'vocab-learn-goals';
 const DEFAULT_SETTINGS = {
   showName: true,   // 어휘명 표시
   tts: true,        // 이름·문장 음성
-  rate: 0.95,       // 음성 속도 (0.75 느리게 / 0.95 보통 / 1.15 빠르게)
+  rate: 1.0,        // 음성 속도 (0.75 느리게 / 1.00 보통 / 1.15 빠르게)
   count: 'all',     // 제시 개수 all | 1 | 2 | 4 | 6 | 8
   shuffle: false,   // 고정 순서 / 무작위 섞기
   onlyGoals: false, // 전체 어휘 / 목표 어휘만
@@ -36,7 +36,7 @@ const COUNT_OPTIONS = [
 
 const RATE_OPTIONS = [
   { value: 0.75, label: '느리게 0.75x' },
-  { value: 0.95, label: '보통 0.95x' },
+  { value: 1, label: '보통 1.00x' },
   { value: 1.15, label: '빠르게 1.15x' },
 ];
 
@@ -186,6 +186,9 @@ const AUDIO_LINES = {
   '데우는 중이에요. 기다려 주세요': 'l_34',
   '다 됐어요': 'l_35',
   '새 식사를 시작해요': 'l_36',
+  // 냉장고 문 — 어휘 '열다·닫다' 대신 생활 문장으로 들려준다 (전자레인지 문은 그대로 '열다·닫다')
+  '문 열어요': 'l_37',
+  '문 닫아요': 'l_38',
 };
 
 let speechWarned = false;
@@ -303,7 +306,7 @@ function playAudioFile(url, line, rate) {
     audio.pause();
     audio.src = url;
     audio.currentTime = 0;
-    audio.playbackRate = rate;        // 치료사 설정 속도(0.75 / 0.95 / 1.15)
+    audio.playbackRate = rate;        // 치료사 설정 속도(0.75 / 1.00 / 1.15)
     audio.defaultPlaybackRate = rate;
     if ('preservesPitch' in audio) audio.preservesPitch = true;
     audio.webkitPreservesPitch = true;

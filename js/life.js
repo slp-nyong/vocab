@@ -4,19 +4,19 @@
 // 모든 활동은 '자유 조작'과 '지시 수행' 두 모드에서 쓸 수 있고, 어려운 조작은 큰 대체 버튼으로도 한다.
 
 import { $, el, esc, uid, toast, confirmDialog, loadImage } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=15';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=16';
 import { placeholderArt, backgroundDataUrl } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=15';
+import { speakLine, stopSpeech } from './learn.js?v=16';
 
 /* ------------------------------------------------------------------ */
 /* 설정 · 상수                                                          */
 /* ------------------------------------------------------------------ */
 
 const SETTINGS_KEY = 'vocab-life-settings';
-const DEFAULT_SETTINGS = { mode: 'free', tts: true, rate: 0.95 };
+const DEFAULT_SETTINGS = { mode: 'free', tts: true, rate: 1.0 };
 const RATE_OPTIONS = [
   { value: 0.75, label: '느리게 0.75x' },
-  { value: 0.95, label: '보통 0.95x' },
+  { value: 1, label: '보통 1.00x' },
   { value: 1.15, label: '빠르게 1.15x' },
 ];
 
@@ -335,7 +335,7 @@ const S = {
   refs: {},
   mode: 'free',
   tts: true,
-  rate: 0.95,
+  rate: 1.0,
   area: null,
   sel: {},
   fridge: freshFridge(),
@@ -344,7 +344,7 @@ const S = {
   stove: freshStove(),
   microwave: freshMicro(),
   table: freshTable(),
-  direct: { idx: 0, done: [], running: false },
+  direct: { idx: 0, done: [], running: false, armed: true, armedFor: -1 },
   timer: null,
   lastDragEnd: 0,
   lastBlocked: '',
@@ -391,16 +391,21 @@ function freshFor(key) {
   return null;
 }
 
-function resetArea(key = S.area, { quiet = false } = {}) {
-  if (!key) return;
+/* 활동 하나를 말없이 처음 상태로 되돌린다 — 지시 수행을 깨끗한 무대에서 시작할 때 쓴다. */
+function clearArea(key) {
   const fresh = freshFor(key);
-  if (!fresh) return;
+  if (!fresh) return false;
   Object.keys(S[key]).forEach((k) => { delete S[key][k]; });
   Object.assign(S[key], fresh);
   S.sel = {};
   S.lastBlocked = '';
+  return true;
+}
+
+function resetArea(key = S.area, { quiet = false } = {}) {
+  if (!key || !clearArea(key)) return;
   if (S.mode === 'direct') {
-    S.direct = { idx: 0, done: [], running: false };
+    resetDirect();
     speakCurrent();
   }
   render();
@@ -422,7 +427,7 @@ async function resetAll() {
   });
   S.area = null;
   S.sel = {};
-  S.direct = { idx: 0, done: [], running: false };
+  resetDirect();
   render();
   toast('주방을 처음 상태로 돌렸어요', 'ok', 2000);
 }
@@ -517,9 +522,12 @@ function buildUI(host) {
   refs.resetBtn = resetBtn;
   refs.homeBtn = homeBtn;
 
+  /* 실행 취소와 이 활동 초기화는 한 묶음으로 붙여 둔다 — 폰에서도 두 버튼이 떨어지지 않는다. */
+  const editGroup = el('div', { class: 'life-edit-group', role: 'group', 'aria-label': '실행 취소 · 초기화' }, [undoBtn, resetBtn]);
+
   const toolbar = el('section', { class: 'panel life-toolbar', 'aria-label': '생활 속 어휘 도구' }, [
     el('div', { class: 'life-mode-group', role: 'group', 'aria-label': '조작 모드' }, [modeFree, modeDirect]),
-    el('div', { class: 'life-tools' }, [ttsBtn, rateSel, undoBtn, resetBtn, allBtn, homeBtn]),
+    el('div', { class: 'life-tools' }, [ttsBtn, rateSel, editGroup, allBtn, homeBtn]),
   ]);
 
   const directCard = el('section', { class: 'panel life-direct', 'aria-label': '지시 수행' });
@@ -554,11 +562,18 @@ function setMode(mode) {
   if (S.mode === mode) return;
   S.mode = mode;
   saveSettings();
-  S.direct = { idx: 0, done: [], running: false };
+  resetDirect();
   if (mode === 'direct') {
     S.sel = {};
-    if (!S.area) toast('활동을 열면 목표 지시가 하나씩 나와요', 'ok', 2600);
-    else speakCurrent();
+    /* 자유 조작에서 남긴 음식·상태 때문에 지시가 이미 끝난 것으로 뜨지 않도록,
+       지시 수행은 지금 활동을 빈 상태에서 시작한다. */
+    if (S.area) {
+      clearArea(S.area);
+      toast('지시 수행은 빈 상태에서 시작해요 — 지시대로 직접 해 보세요', 'ok', 2600);
+      speakCurrent();
+    } else {
+      toast('활동을 열면 목표 지시가 하나씩 나와요', 'ok', 2600);
+    }
   }
   render();
 }
@@ -566,7 +581,7 @@ function setMode(mode) {
 function goHome() {
   S.area = null;
   S.sel = {};
-  S.direct = { idx: 0, done: [], running: false };
+  resetDirect();
   stopSpeech();
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -576,7 +591,9 @@ function enterArea(key) {
   if (!AREA_BY_KEY[key]) return;
   S.area = key;
   S.sel = {};
-  S.direct = { idx: 0, done: [], running: false };
+  resetDirect();
+  /* 지시 수행 중에는 활동을 열 때마다 빈 상태에서 시작한다 (앞서 놀던 음식·상태가 남지 않게). */
+  if (S.mode === 'direct') clearArea(key);
   render();
   if (S.mode === 'direct') {
     setTimeout(() => speakCurrent(), 250);
@@ -788,22 +805,34 @@ function renderKitchen() {
 
 const FRIDGE_TRAY = ['사과', '우유', '주스', '당근', '양파', '감자', '오이', '계란', '고기', '김치', '물', '빵'];
 const SLOT_LABEL = { top: '위칸', mid: '가운데칸', bot: '아래칸' };
+const SLOT_KEYS = ['top', 'mid', 'bot'];
 
+/* 냉장고 — 양문형 외형. 아래 조작 버튼 없이 문·칸을 톡 누르거나 끌어서만 움직인다. */
 function renderFridge() {
   const f = S.fridge;
-  const doorLabel = f.open ? '문 닫기' : '문 열기';
+  const target = S.sel.kind === 'slot' ? S.sel.slot : null;
 
-  const door = el('button', {
-    class: 'life-fridge-door', type: 'button', dataset: { act: 'door' },
-    'aria-label': f.open ? '냉장고 문 닫기' : '냉장고 문 열기',
-  }, [
-    el('span', { class: 'life-fridge-handle', 'aria-hidden': 'true' }),
-    el('span', { class: 'life-fridge-door-text', html: f.open ? '문이 열려 있어요' : '문을 열어요' }),
-  ]);
-  door.addEventListener('click', () => fridgeDoor());
+  const door = (side) => {
+    const btn = el('button', {
+      class: `life-fridge-door is-${side}`, type: 'button',
+      dataset: { act: 'door', drop: 'door' },
+      'aria-label': f.open ? '냉장고 문 닫기' : '냉장고 문 열기',
+      'aria-pressed': String(f.open),
+    }, [
+      el('span', { class: 'life-fridge-handle', 'aria-hidden': 'true' }),
+      el('span', { class: 'life-fridge-door-label', 'aria-hidden': 'true', html: '닫기' }),
+    ]);
+    btn.addEventListener('click', () => {
+      if (Date.now() - S.lastDragEnd < 220) return;
+      fridgeDoor();
+    });
+    return btn;
+  };
 
-  const shelves = ['top', 'mid', 'bot'].map((key) => {
-    const items = el('div', { class: 'life-shelf-items' }, f.slots[key].map((name, i) => {
+  const shelves = SLOT_KEYS.map((key) => {
+    const list = f.slots[key];
+    const isTarget = target === key;
+    const items = el('div', { class: 'life-shelf-items' }, list.map((name, i) => {
       const node = el('div', {
         class: 'life-fridge-item', dataset: { drop: key, word: name },
       }, [
@@ -818,22 +847,36 @@ function renderFridge() {
         if (Date.now() - S.lastDragEnd < 220) return;
         fridgeTakeAt(`${key}:${i}`);   // 톡 누르면 바로 꺼내진다
       });
-      node.classList.toggle('is-selected', S.sel.kind === 'fridge' && S.sel.id === `${key}:${i}`);
       return node;
     }));
 
     const shelf = el('div', {
-      class: `life-shelf life-shelf-${key}`, dataset: { drop: key, slot: key },
-      'aria-label': `${SLOT_LABEL[key]} (${f.slots[key].length}개)`,
+      class: `life-shelf life-shelf-${key}${isTarget ? ' is-target' : ''}`,
+      dataset: { drop: key, slot: key },
+      role: 'button',
+      tabindex: '0',
+      'aria-label': `${SLOT_LABEL[key]} — 톡 눌러 이 칸에 넣을 준비`,
+      'aria-pressed': String(isTarget),
     }, [
-      el('span', { class: 'life-shelf-label', html: `${SLOT_LABEL[key]} <b>${f.slots[key].length}</b>` }),
+      el('span', {
+        class: 'life-shelf-label',
+        html: `${SLOT_LABEL[key]} <b>${list.length}</b>`,
+      }),
+      isTarget
+        ? el('span', { class: 'life-shelf-target', html: '여기에 넣어요' })
+        : (list.length === 0 ? el('span', { class: 'life-shelf-tap', 'aria-hidden': 'true', html: '톡' }) : null),
       items,
     ]);
+    const pick = () => selectSlot(key);
     shelf.addEventListener('click', (ev) => {
       if (ev.target.closest('.life-fridge-item')) return;
       if (Date.now() - S.lastDragEnd < 220) return;
-      if (!S.sel.word) { toast('아래 음식을 톡 누르면 바로 들어가요', 'ok', 1800); return; }
-      fridgeDropTo(key);
+      pick();
+    });
+    shelf.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      pick();
     });
     return shelf;
   });
@@ -844,11 +887,18 @@ function renderFridge() {
         el('div', { class: 'life-fridge-light' }),
         ...shelves,
       ]),
-      door,
+      door('left'),
+      door('right'),
+      f.open ? null : el('span', { class: 'life-fridge-tap', 'aria-hidden': 'true', html: '👆 문을 톡' }),
+    ]),
+    el('p', { class: 'life-fridge-hint' }, [
+      el('span', { html: f.open ? '👆 문짝을 톡 누르면 닫혀요' : '👆 문을 톡 누르면 열려요' }),
+      el('span', { class: 'life-fridge-hint-sep', 'aria-hidden': 'true', html: '·' }),
+      el('span', { html: '칸을 먼저 톡 누르고 음식을 누르면 그 칸에 바로 들어가요' }),
     ]),
   ]);
 
-  const bench = el('div', { class: 'life-bench' }, f.bench.length
+  const bench = el('div', { class: 'life-bench', dataset: { drop: 'bench' } }, f.bench.length
     ? f.bench.map((name, i) => {
       const node = placeTablet(name, { cls: 'life-bench-item', badge: '꺼냄' });
       node.dataset.drag = 'fridge-item';
@@ -858,37 +908,51 @@ function renderFridge() {
       node.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (Date.now() - S.lastDragEnd < 220) return;
-        fridgeBenchBack(i);   // 꺼낸 음식을 톡 누르면 빈 칸으로 되돌아간다
+        fridgeBenchBack(i);   // 꺼낸 음식을 톡 누르면 다시 들어간다
       });
-      node.classList.toggle('is-selected', S.sel.kind === 'fridge' && S.sel.id === `bench:${i}`);
       return node;
     })
     : [el('span', { class: 'life-empty', html: '꺼낸 음식이 여기 놓여요' })]);
 
-  const stageWrap = el('div', { class: 'life-stage-wrap' }, [
-    body,
-    el('div', { class: 'life-under-stage' }, [
-      el('span', { class: 'life-under-label', html: '🧺 꺼낸 음식' }),
-      bench,
-    ]),
+  const benchBox = el('div', { class: 'life-under-stage' }, [
+    el('span', { class: 'life-under-label', html: '🧺 꺼낸 음식' }),
+    bench,
   ]);
 
-  const tray = el('div', { class: 'life-tray', role: 'list', 'aria-label': '냉장고에 넣을 음식' },
-    FRIDGE_TRAY.map((name) => markSelected(trayItem(name, { act: '냉장고에 넣기' }), isSelected(name))));
-  tray.querySelectorAll('.life-tray-item').forEach((node) => {
-    node.addEventListener('click', () => {
-      if (Date.now() - S.lastDragEnd < 220) return;
-      fridgeQuickPut(node.dataset.word);   // 문이 닫혀 있어도 문이 열리고 빈 칸에 바로 들어간다
-    });
-  });
+  const tray = el('div', { class: 'life-tray life-tray-fridge', role: 'list', 'aria-label': '냉장고에 넣을 음식' },
+    FRIDGE_TRAY.map((name) => {
+      const node = trayItem(name, { act: '냉장고에 넣기' });
+      node.addEventListener('click', () => {
+        if (Date.now() - S.lastDragEnd < 220) return;
+        fridgeTrayTap(name);   // 문이 닫혀 있어도 문이 열리고 바로 들어간다
+      });
+      return node;
+    }));
 
-  const selected = S.sel.word ? el('p', { class: 'life-selected', html: `고른 음식: <b>${esc(S.sel.word)}</b> — 칸을 누르거나 아래 버튼을 쓰세요` })
-    : el('p', { class: 'life-selected is-empty', html: '음식을 누르면 문이 열리고 위칸부터 바로 들어가요' });
-
-  const side = el('aside', { class: 'life-side' }, [
-    panelTitle('🥕 음식 고르기', '누르면 문이 열리고 바로 들어가요'),
-    selected,
+  const pickBox = el('section', { class: `life-fridge-pick${target ? ' is-targeting' : ''}`, 'aria-label': '음식 고르기' }, [
+    el('div', { class: 'life-panel-head' }, [
+      el('div', {
+        class: 'panel-title',
+        html: `🥕 음식 고르기${target ? ` <span class="life-pick-slot">→ ${SLOT_LABEL[target]}</span>` : ''}`,
+      }),
+      target
+        ? el('button', {
+          class: 'life-pick-clear', type: 'button', 'aria-label': '칸 고르기 취소',
+          onclick: () => selectSlot(null),
+        }, ['✕ 칸 취소'])
+        : el('span', { class: 'panel-note', html: '톡 누르거나 끌어다 넣어요' }),
+    ]),
+    el('p', {
+      class: `life-selected${target ? '' : ' is-empty'}`,
+      html: target
+        ? `<b>${SLOT_LABEL[target]}</b>에 넣을 준비 — 음식을 톡 누르거나 칸으로 끌어다 놓으세요`
+        : '음식을 톡 누르면 문이 열리고 첫 빈 칸에 들어가요',
+    }),
     tray,
+  ]);
+
+  const side = el('aside', { class: 'life-side life-side-fridge' }, [
+    pickBox,
     panelTitle('📋 상태'),
     statusChips([
       ['문', f.open ? '열림' : '닫힘', f.open ? 'ok' : 'muted'],
@@ -897,33 +961,59 @@ function renderFridge() {
       ['아래', `${f.slots.bot.length}`],
       ['꺼냄', `${f.bench.length}`],
     ]),
+    panelTitle('👆 이렇게 해요'),
+    el('ul', { class: 'life-tips' }, [
+      el('li', { html: '문(문짝·손잡이)을 톡 누르면 열고 닫혀요.' }),
+      el('li', { html: '칸을 먼저 톡 누르면 그 칸에 넣을 준비가 돼요.' }),
+      el('li', { html: '음식을 칸으로 끌어다 놓아도 바로 들어가요.' }),
+      el('li', { html: '냉장고 안 음식을 톡 누르면 꺼내져요.' }),
+    ]),
   ]);
 
-  return workspace(stageWrap, actionBar([
-    { act: 'door', label: f.open ? '🚪 문 닫기' : '🚪 문 열기', cls: 'primary' },
-    { act: 'top', label: '⬆️ 위칸에 넣기' },
-    { act: 'mid', label: '↔️ 가운데칸에 넣기' },
-    { act: 'bot', label: '⬇️ 아래칸에 넣기' },
-    { act: 'take', label: '🧺 꺼내기' },
-  ], { label: '🚪 문 · 칸', hint: '문이 닫혀 있어도 음식을 톡 누르면 문이 열리고 바로 들어가요. 냉장고 안 음식을 톡 누르면 꺼내져요.' }), side);
+  const workspace = el('div', { class: 'life-workspace' }, [
+    el('div', { class: 'life-stage-wrap' }, [body, benchBox]),
+    side,
+  ]);
+  return workspace;
 }
 
 function fridgeDoor() {
   pushHistory('fridge');
   S.fridge.open = !S.fridge.open;
-  sayWord(S.fridge.open ? '열다' : '닫다');
+  sayWord(S.fridge.open ? '문 열어요' : '문 닫아요');
   S.lastBlocked = '';
   render();
 }
 
-/* 위 → 가운데 → 아래 순서로 첫 번째 빈 칸 (다 찾으면 음식이 가장 적은 칸) */
-function firstFreeSlot(f) {
-  const order = ['top', 'mid', 'bot'];
-  return order.find((k) => f.slots[k].length === 0)
-    || [...order].sort((a, b) => f.slots[a].length - f.slots[b].length)[0];
+/* 칸을 톡 눌러 '넣을 칸'으로 골라 둔다 — 다시 누르면 취소. */
+function selectSlot(slot) {
+  if (!slot || (S.sel.kind === 'slot' && S.sel.slot === slot)) {
+    S.sel = {};
+    render();
+    if (slot) toast('칸 고르기를 취소했어요', 'ok', 1600);
+    return;
+  }
+  S.sel = { kind: 'slot', slot };
+  render();
+  toast(`${SLOT_LABEL[slot]}을(를) 골랐어요 — 음식을 톡 누르거나 끌어다 놓으세요`, 'ok', 2200);
 }
 
-/* 아래 음식을 톡 누르면 문이 (닫혀 있으면) 열리고 빈 칸에 바로 들어간다. */
+/* 위 → 가운데 → 아래 순서로 첫 번째 빈 칸 (다 찾으면 음식이 가장 적은 칸) */
+function firstFreeSlot(f) {
+  return SLOT_KEYS.find((k) => f.slots[k].length === 0)
+    || [...SLOT_KEYS].sort((a, b) => f.slots[a].length - f.slots[b].length)[0];
+}
+
+/* 아래 음식을 톡 — 칸을 골라 두었으면 그 칸에, 아니면 문을 열고 첫 빈 칸에. */
+function fridgeTrayTap(word) {
+  if (!word) return;
+  if (S.sel.kind === 'slot' && S.sel.slot) {
+    fridgePut(S.sel.slot, word);
+    return;
+  }
+  fridgeQuickPut(word);
+}
+
 function fridgeQuickPut(word) {
   const f = S.fridge;
   if (!word) return;
@@ -932,7 +1022,6 @@ function fridgeQuickPut(word) {
   f.open = true;
   const slot = firstFreeSlot(f);
   f.slots[slot].push(word);
-  S.sel = {};
   sayWord(word);
   toast(`${word}을(를) ${SLOT_LABEL[slot]}에 넣었어요${wasOpen ? '' : ' — 문도 열었어요'}`, 'ok', 2000);
   render();
@@ -940,13 +1029,13 @@ function fridgeQuickPut(word) {
 
 function fridgePut(slot, word, { silent = false } = {}) {
   if (!word) {
-    toast('먼저 넣을 음식을 골라요', 'warn', 2000);
+    toast('아래 음식을 먼저 톡 눌러 주세요', 'warn', 2000);
     return false;
   }
   pushHistory('fridge');
-  S.fridge.open = true;   // 문이 닫혀 있어도 버튼 한 번이면 열고 넣는다
+  S.fridge.open = true;   // 문이 닫혀 있어도 한 번에 열고 넣는다
   S.fridge.slots[slot].push(word);
-  S.sel = {};
+  S.sel = {};             // 고른 칸은 한 번만 쓰고 풀린다 — 다음 음식이 엉뚱한 칸에 들어가지 않게
   S.lastBlocked = '';
   if (!silent) sayWord(word);
   toast(`${word}을(를) ${SLOT_LABEL[slot]}에 넣었어요`, 'ok', 1800);
@@ -963,7 +1052,6 @@ function fridgeMove(id, slot) {
       pushHistory('fridge');
       S.fridge.open = true;
       S.fridge.slots[slot].push(name);
-      S.sel = {};
       render();
     }
     return;
@@ -975,11 +1063,10 @@ function fridgeMove(id, slot) {
   S.fridge.open = true;
   const [name] = list.splice(idx, 1);
   S.fridge.slots[slot].push(name);
-  S.sel = {};
   render();
 }
 
-/* 냉장고 안 음식을 톡 누르면 바로 꺼내진다. 꺼낸 음식은 고른 상태로 두어 칸 버튼으로 다시 넣을 수 있게 한다. */
+/* 냉장고 안 음식을 톡 누르면 바로 꺼내진다. */
 function fridgeTakeAt(id) {
   const f = S.fridge;
   const [from, idxRaw] = String(id).split(':');
@@ -992,13 +1079,13 @@ function fridgeTakeAt(id) {
   list.splice(idx, 1);
   f.open = true;
   f.bench.push(name);
-  S.sel = { kind: 'fridge', id: `bench:${f.bench.length - 1}`, word: name };
+  S.sel = {};
   sayWord('꺼내다');
-  toast(`${name}을(를) 꺼냈어요 — 칸 버튼을 누르면 다시 넣어요`, 'ok', 1800);
+  toast(`${name}을(를) 꺼냈어요 — 칸을 톡 누르거나 끌어다 다시 넣을 수 있어요`, 'ok', 2000);
   render();
 }
 
-/* 꺼낸 음식을 톡 누르면 빈 칸으로 되돌아간다. */
+/* 꺼낸 음식을 톡 누르면 (골라 둔 칸이 있으면 그 칸으로) 다시 들어간다. */
 function fridgeBenchBack(i) {
   const f = S.fridge;
   const name = f.bench[i];
@@ -1006,29 +1093,15 @@ function fridgeBenchBack(i) {
   pushHistory('fridge');
   f.bench.splice(i, 1);
   f.open = true;
-  const slot = firstFreeSlot(f);
+  const slot = S.sel.kind === 'slot' && S.sel.slot ? S.sel.slot : firstFreeSlot(f);
   f.slots[slot].push(name);
-  S.sel = {};
   sayWord(name);
   toast(`${name}을(를) ${SLOT_LABEL[slot]}에 다시 넣었어요`, 'ok', 1800);
   render();
 }
 
-function fridgeTake() {
-  const id = S.sel.id;
-  if (!id) {
-    toast('꺼낼 음식을 톡 누르거나 먼저 골라요', 'warn', 2000);
-    return;
-  }
-  fridgeTakeAt(id);
-}
-
-function fridgeDropTo(slot) {
-  if (S.sel.kind === 'tray' && S.sel.word) fridgePut(slot, S.sel.word);
-  else if (S.sel.kind === 'fridge' && S.sel.id) fridgeMove(S.sel.id, slot);
-  else toast('음식이나 칸을 먼저 골라요', 'warn', 1800);
-}
-
+/* ------------------------------------------------------------------ */
+/* 공통 액션 라우터                                                     */
 /* ------------------------------------------------------------------ */
 /* 공통 액션 라우터                                                     */
 /* ------------------------------------------------------------------ */
@@ -1036,9 +1109,8 @@ function fridgeDropTo(slot) {
 function areaAction(act) {
   if (!S.area) return;
   if (S.area === 'fridge') {
+    /* 냉장고는 아래 조작 버튼 없이 문·칸 톡(포인터)으로만 움직인다. door는 키보드 호환용. */
     if (act === 'door') fridgeDoor();
-    else if (act === 'top' || act === 'mid' || act === 'bot') fridgePut(act, S.sel.word);
-    else if (act === 'take') fridgeTake();
   } else if (S.area === 'sink') sinkAction(act);
   else if (S.area === 'board') boardAction(act);
   else if (S.area === 'stove') stoveAction(act);
@@ -2722,6 +2794,22 @@ function directIndex() {
   return S.direct.idx;
 }
 
+function resetDirect() {
+  S.direct = { idx: 0, done: [], running: false, armed: true, armedFor: -1 };
+}
+
+function safeCheck(ins) {
+  try { return Boolean(ins.check()); } catch { return false; }
+}
+
+/* 지시를 내놓는 순간의 상태를 기준으로 삼는다 — 이미 되어 있던 일은 그 지시로 치지 않는다. */
+function armDirect() {
+  const list = directList();
+  const ins = list[S.direct.idx];
+  S.direct.armedFor = S.direct.idx;
+  S.direct.armed = !ins || !safeCheck(ins);
+}
+
 function speakCurrent() {
   const list = directList();
   const ins = list[S.direct.idx];
@@ -2735,6 +2823,7 @@ function advanceDirect() {
   if (idx >= list.length) return;
   const nextIdx = idx + 1;
   S.direct.idx = nextIdx < list.length ? nextIdx : list.length;
+  armDirect();
   renderDirect();
   if (nextIdx < list.length) speakCurrent();
   else sayLine('지시를 모두 해냈어요. 잘했어요');
@@ -2776,7 +2865,7 @@ function renderDirect() {
       ]),
       el('button', {
         class: 'btn tiny primary life-direct-restart', type: 'button',
-        onclick: () => { S.direct = { idx: 0, done: [], running: false }; renderDirect(); speakCurrent(); },
+        onclick: () => { resetDirect(); armDirect(); renderDirect(); speakCurrent(); },
       }, ['↺ 처음부터']),
     ]));
     return;
@@ -2794,9 +2883,16 @@ function renderDirect() {
   pick.value = String(idx);
   pick.addEventListener('change', () => {
     S.direct.idx = Number(pick.value);
+    armDirect();
     renderDirect();
     speakCurrent();
   });
+
+  /* 지시를 내놓을 때 이미 그렇게 되어 있었다면, 한 번 다르게 만든 뒤 해야 완료로 인정한다. */
+  const waiting = !isDone && !S.direct.armed && safeCheck(ins);
+  const waitNote = waiting
+    ? el('p', { class: 'life-direct-wait', html: '👀 이미 그렇게 되어 있어요 — 한 번 다르게 해 본 뒤 다시 해 보면 완료돼요' })
+    : null;
 
   /* 지시를 해내면 스스로 넘어가지 않고, 큰 [다음 지시 →] 버튼을 눌렀을 때만 넘어간다. */
   const doneBox = isDone ? el('div', { class: 'life-direct-done-row' }, [
@@ -2813,6 +2909,7 @@ function renderDirect() {
       dots,
     ]),
     el('p', { class: `life-direct-text${isDone ? ' is-done' : ''}`, html: esc(ins.text) }),
+    waitNote,
     doneBox,
     el('div', { class: 'life-direct-actions' }, [
       el('button', { class: 'btn tiny ghost life-direct-say', type: 'button', onclick: () => speakCurrent() }, ['🔊 다시 듣기']),
@@ -2832,8 +2929,13 @@ function checkDirect() {
   const idx = S.direct.idx;
   if (idx >= list.length || S.direct.done.includes(idx)) return;
   const ins = list[idx];
-  let ok = false;
-  try { ok = Boolean(ins.check()); } catch { ok = false; }
+  if (S.direct.armedFor !== idx) armDirect();   // 지시가 새로 나왔으면 그때 상태를 기준으로 다시 잠근다
+  const ok = safeCheck(ins);
+  if (!S.direct.armed) {
+    /* 지시가 나온 순간 이미 되어 있었다 — ‘안 된 상태’를 한 번 거친 뒤에만 완료로 친다. */
+    if (!ok) { S.direct.armed = true; renderDirect(); }
+    return;
+  }
   if (!ok) return;
   S.direct.done.push(idx);
   renderDirect();
@@ -3030,6 +3132,10 @@ function handleDrop(d, target) {
     if (drop === 'top' || drop === 'mid' || drop === 'bot') {
       if (d.kind === 'tray') fridgePut(drop, d.word);
       else if (d.kind === 'fridge-item') fridgeMove(d.id, drop);
+    } else if (drop === 'door' && d.kind === 'tray') {
+      fridgeQuickPut(d.word);   // 문이 닫혀 있어도 문에 끌어다 놓으면 열리며 들어간다
+    } else if (drop === 'bench' && d.kind === 'fridge-item' && !String(d.id).startsWith('bench:')) {
+      fridgeTakeAt(d.id);       // 냉장고 안 음식을 꺼낸 음식 자리로 끌어내기
     }
     return;
   }
