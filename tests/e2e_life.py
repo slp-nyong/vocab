@@ -414,11 +414,12 @@ def main():
         page.wait_for_timeout(400)
         check("화면의 세제통을 눌러도 세제 묻히기", "세제 묻음" in page.inner_text(".life-side"),
               page.inner_text(".life-side")[-80:])
-        page.click('.life-big-btn[data-act="soap"]')
-        page.wait_for_timeout(300)
         select_wash(page, "접시")
-        page.click('.life-big-btn[data-act="scrub"]')
-        page.wait_for_timeout(400)
+        page.click(".life-scrubber")
+        page.wait_for_timeout(500)
+        check("그릇을 고른 채 화면의 수세미를 눌러도 문지르기",
+              page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1,
+              page.inner_text(".life-side")[-80:])
         check("문지르면 거품 상태", page.locator('.life-wash[data-word="접시"][data-state="foam"]').count() == 1)
         select_wash(page, "접시")
         page.click('.life-big-btn[data-act="rinse"]')

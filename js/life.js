@@ -1148,8 +1148,9 @@ function renderSink() {
   ]);
   scrubber.addEventListener('click', () => {
     if (Date.now() - S.lastDragEnd < 220) return;
-    if (sk.soap) toast('수세미에 세제가 묻어 있어요 — 그릇을 골라 문질러요', 'ok', 2000);
-    else sinkAction('soap');
+    if (sinkSelected()) { sinkScrub(); return; }        // 그릇을 고른 채 수세미를 누르면 문지르기
+    if (sk.soap) toast('문지를 그릇을 먼저 골라요', 'warn', 1800);
+    else sinkAction('soap');                            // 세제가 없으면 묻히기
   });
 
   const basin = el('div', {
