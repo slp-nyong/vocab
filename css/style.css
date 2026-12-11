@@ -2811,11 +2811,11 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-tools { width: 100%; gap: 6px; }
   .life-tools .btn { flex: 0 1 auto; font-size: 11.5px; padding: 6px 8px; min-height: 36px; }
   .life-tools .select { flex: 0 1 122px; min-width: 108px; }
-  .life-spot[data-area="fridge"] { left: 16% !important; top: 22% !important; }
-  .life-spot[data-area="sink"] { left: 38% !important; top: 36% !important; }
-  .life-spot[data-area="board"] { left: 50% !important; top: 52% !important; }
-  .life-spot[data-area="stove"] { left: 70% !important; top: 30% !important; }
-  .life-spot[data-area="microwave"] { left: 72% !important; top: 12% !important; }
+  .life-spot[data-area="fridge"] { left: 12% !important; top: 50% !important; }
+  .life-spot[data-area="sink"] { left: 50% !important; top: 36% !important; }
+  .life-spot[data-area="board"] { left: 50% !important; top: 53% !important; }
+  .life-spot[data-area="stove"] { left: 75% !important; top: 30% !important; }
+  .life-spot[data-area="microwave"] { left: 26% !important; top: 30% !important; }
   .life-spot[data-area="table"] { left: 50% !important; top: 82% !important; }
   .life-cards { grid-template-columns: minmax(0, 1fr); }
   .life-card { grid-template-columns: 52px minmax(0, 1fr) auto; }

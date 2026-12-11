@@ -159,14 +159,14 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=12 를 불러옴", "js/app.js?v=12" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=13 를 불러옴", "js/app.js?v=13" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=11" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=11) 없음", not stale, str(stale))
-    check("가족 4명 흰 양말 교체로 SEED_VERSION·ART_VERSION = 7",
-          "export const SEED_VERSION = 7" in js_sources["seed"] and "export const ART_VERSION = 7" in js_sources["seed"],
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=12" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=12) 없음", not stale, str(stale))
+    check("주방 기본 배경 전자레인지 반영으로 SEED_VERSION·ART_VERSION = 8",
+          "export const SEED_VERSION = 8" in js_sources["seed"] and "export const ART_VERSION = 8" in js_sources["seed"],
           [ln for ln in js_sources["seed"].splitlines() if "VERSION = " in ln])
 
     with sync_playwright() as p:

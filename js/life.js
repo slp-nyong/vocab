@@ -4,9 +4,9 @@
 // 모든 활동은 '자유 조작'과 '지시 수행' 두 모드에서 쓸 수 있고, 어려운 조작은 큰 대체 버튼으로도 한다.
 
 import { $, el, esc, uid, toast, confirmDialog, loadImage } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=12';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=13';
 import { placeholderArt, backgroundDataUrl } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=12';
+import { speakLine, stopSpeech } from './learn.js?v=13';
 
 /* ------------------------------------------------------------------ */
 /* 설정 · 상수                                                          */
@@ -27,7 +27,7 @@ const AREAS = [
     note: '문을 열고 음식을 칸에 넣거나 꺼내요.',
   },
   {
-    key: 'microwave', name: '전자레인지', icon: '📻', art: '전자레인지', x: 88, y: 22,
+    key: 'microwave', name: '전자레인지', icon: '📻', art: '전자레인지', x: 29.75, y: 36.23,
     goal: '데우다 · 기다리다 / 차갑다·따뜻하다·뜨겁다',
     note: '음식을 넣고 시간을 맞춰 데워요.',
   },
@@ -37,7 +37,7 @@ const AREAS = [
     note: '냄비·프라이팬에 재료를 넣고 불을 켜요.',
   },
   {
-    key: 'sink', name: '싱크대', icon: '🚰', art: '싱크대', x: 37, y: 34,
+    key: 'sink', name: '싱크대', icon: '🚰', art: '싱크대', x: 45, y: 34,
     goal: '씻다 · 헹구다 · 닦다 / 깨끗하다·더럽다',
     note: '물을 틀고 그릇을 씻어요.',
   },

@@ -225,17 +225,17 @@ def main():
     # 배포본 캐시 버스터 · 기존 자료 유지
     # ---------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=12 를 불러옴", "js/app.js?v=12" in html,
+    check("index.html 이 js/app.js?v=13 를 불러옴", "js/app.js?v=13" in html,
           html[html.find("app.js") - 40:html.find("app.js") + 30])
-    check("style.css 도 ?v=12", "css/style.css?v=12" in html)
+    check("style.css 도 ?v=13", "css/style.css?v=13" in html)
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")
-    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=11" in src]
-    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=11) 없음", not stale, str(stale))
+    stale = [f"{n}.js" for n, src in js_sources.items() if "?v=12" in src]
+    check("모든 모듈 import 체인에 옛 캐시 버스터(?v=12) 없음", not stale, str(stale))
     check("js/life.js 가 배포본에 있음", len(js_sources["life"]) > 20000)
-    check("공통 그림·시드 자료는 그대로 (SEED_VERSION·ART_VERSION = 7)",
-          "export const SEED_VERSION = 7" in js_sources["seed"] and "export const ART_VERSION = 7" in js_sources["seed"])
+    check("공통 그림·시드 자료 유지 (SEED_VERSION·ART_VERSION = 8)",
+          "export const SEED_VERSION = 8" in js_sources["seed"] and "export const ART_VERSION = 8" in js_sources["seed"])
 
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"]) if CHROME else p.chromium.launch(args=["--no-sandbox"])

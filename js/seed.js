@@ -3,7 +3,7 @@
 
 import { DEFAULT_CATEGORIES, UNCATEGORIZED, CONTENTS } from './config.js';
 import { artDataUrl, backgroundDataUrl } from './art.js';
-import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=12';
+import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=13';
 
 // 시드 버전 — 그림·표기를 새로 반영할 때 올린다. 기기에 옛 시드가 있어도 db.js가 새 시드로 맞춘다.
 // 3 (2026-12-06): 사물 정면형 8종 교체 + 주방 어휘 11종 추가 (총 83어휘)
@@ -11,7 +11,8 @@ import { seedArt, seedStateArt, seedBackgroundArt } from './seed-assets.js?v=12'
 // 5 (2026-12-09): 의자(front_chair) 등받이·시트 사이 흰 배경을 투명 처리
 // 6 (2026-12-10): 동작 그림 7종 교체 (씻다·닦다·놓다·앉다·먹다·열다·닫다)
 // 7 (2026-12-10): 가족 4명(엄마·아빠·할머니·할아버지) 실내 기본을 흰 양말 버전으로 교체 (신발 버전은 ny_*_outdoor.webp 로 보관)
-export const SEED_VERSION = 7;
+// 8 (2026-12-11): 주방 기본 배경(kitchen_default)에 전자레인지 추가
+export const SEED_VERSION = 8;
 
 // 그림 파일 캐시 버스팅 값 — 그림을 바꿀 때 SEED_VERSION과 함께 올린다.
 // 주소 끝에 ?v= 를 붙여 브라우저·CDN이 옛 그림을 쓰지 않게 한다.
@@ -19,7 +20,8 @@ export const SEED_VERSION = 7;
 // 5 (2026-12-09): 의자 그림 투명 처리에 맞춰 올림
 // 6 (2026-12-10): 동작 그림 7종 교체에 맞춰 올림
 // 7 (2026-12-10): 가족 4명 흰 양말 버전 교체에 맞춰 올림
-export const ART_VERSION = 7;
+// 8 (2026-12-11): 주방 기본 배경 전자레인지 반영에 맞춰 올림
+export const ART_VERSION = 8;
 
 function artPath(path) {
   return path ? `${path}?v=${ART_VERSION}` : path;
