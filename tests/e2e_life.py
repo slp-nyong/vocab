@@ -129,8 +129,11 @@ def select_tray(page, word):
 
 
 def stage_area(page, area):
-    """캡처 전에 활동을 한두 동작 진행해 화면이 비어 보이지 않게 한다."""
+    """캡처 전에 활동을 처음 상태로 돌린 뒤 한두 동작 진행해 화면이 비어 보이지 않게 한다."""
     try:
+        if page.locator(".life-reset").count() and not page.locator(".life-reset").is_disabled():
+            page.click(".life-reset")
+            page.wait_for_timeout(300)
         if area == "fridge":
             page.click('.life-big-btn[data-act="door"]')
             page.wait_for_timeout(250)
@@ -597,12 +600,16 @@ def main():
             go_home(page)
             page.wait_for_timeout(500)
             check(f"{label} 주방 메인 가로 넘침 없음", overflow(page) <= 1, str(overflow(page)))
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(200)
             page.screenshot(path=str(SHOTS / f"{label}_01_kitchen.png"))
             for idx, area in enumerate(["fridge", "sink", "board", "stove", "microwave", "table"], start=2):
                 open_area(page, area)
                 stage_area(page, area)
                 page.wait_for_timeout(450)
                 check(f"{label} {area} 가로 넘침 없음", overflow(page) <= 1, str(overflow(page)))
+                page.evaluate("window.scrollTo(0, 0)")
+                page.wait_for_timeout(250)
                 page.screenshot(path=str(SHOTS / f"{label}_{idx:02d}_{area}.png"))
                 go_home(page)
                 page.wait_for_timeout(300)
@@ -612,7 +619,10 @@ def main():
         go_home(page)
         page.click('.life-mode[data-mode="direct"]')
         open_area(page, "fridge")
-        page.wait_for_timeout(600)
+        page.click(".life-reset")
+        page.wait_for_timeout(700)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / "pc_08_direct_fridge.png"))
         page.click('.life-mode[data-mode="free"]')
         page.wait_for_timeout(300)

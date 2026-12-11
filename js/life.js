@@ -61,16 +61,6 @@ const PEOPLE = ['엄마', '아빠', '남자아이', '여자아이'];
 
 const AREA_WORDS = [...FOODS, ...UTENSILS, ...PEOPLE];
 
-const CLIPS = {
-  whole: '',
-  left: 'inset(0 50% 0 0)',
-  right: 'inset(0 0 0 50%)',
-  q1: 'inset(0 50% 50% 0)',
-  q2: 'inset(0 0 50% 50%)',
-  q3: 'inset(50% 50% 0 0)',
-  q4: 'inset(50% 0 0 50%)',
-};
-
 const DOOR_ERR = '문이 닫혀 있어요. 먼저 냉장고 문을 열어요.';
 
 /* ------------------------------------------------------------------ */
@@ -192,9 +182,82 @@ function cutSrc(src) {
   return cutCache.get(src) || src;
 }
 
+/* 그림의 실제 잉크 영역(투명 여백 제외) — 조각을 자를 때 잘린 면만 보여 주기 위해 잰다. */
+const boxCache = new Map();
+
+async function measureBox(src) {
+  if (!src) return null;
+  if (boxCache.has(src)) return boxCache.get(src);
+  try {
+    const img = await loadImage(src);
+    const nw = img.naturalWidth || 0;
+    const nh = img.naturalHeight || 0;
+    if (!nw || !nh) return null;
+    const scale = Math.min(1, 256 / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let minX = w; let minY = h; let maxX = -1; let maxY = -1;
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        if (data[(y * w + x) * 4 + 3] > 10) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    const box = {
+      x: minX / w, y: minY / h, w: (maxX - minX + 1) / w, h: (maxY - minY + 1) / h, nw, nh,
+    };
+    boxCache.set(src, box);
+    return box;
+  } catch {
+    return null;
+  }
+}
+
 async function warmImages() {
   const srcs = [...new Set(AREA_WORDS.map((n) => rawArt(n)).filter(Boolean))];
   await Promise.all(srcs.map((src) => cutImage(src)));
+  const cuts = [...new Set(AREA_WORDS.map((n) => cutSrc(rawArt(n))).filter(Boolean))];
+  await Promise.all(cuts.map((src) => measureBox(src)));
+  if (typeof window !== 'undefined') window.__lifeBoxes = boxCache;
+}
+
+/* 잘린 조각을 '자른 면' 그대로 보여 주는 배경 스타일 — 반쪽은 세로로 긴 칸, 사분의 1은 작은 칸. */
+function pieceView(piece, target = 84) {
+  const src = cutSrc(rawArt(piece.word));
+  const box = boxCache.get(src);
+  if (!box) return null;
+  const half = piece.part === 'left' || piece.part === 'right';
+  const quad = ['q1', 'q2', 'q3', 'q4'].includes(piece.part);
+  if (!half && !quad) return null;
+  const cropW = box.w / 2;
+  const cropH = quad ? box.h / 2 : box.h;
+  if (!cropW || !cropH) return null;
+  const k = target / box.h;            // 조각을 키우지 않고 통째 그림과 같은 크기로 보여 준다
+  const w = Math.round(cropW * k);
+  const h = Math.round(cropH * k);
+  let ox = box.x;
+  let oy = box.y;
+  if (piece.part === 'right' || piece.part === 'q2' || piece.part === 'q4') ox += box.w / 2;
+  if (piece.part === 'q3' || piece.part === 'q4') oy += box.h / 2;
+  const style = [
+    `width:${w}px`, `height:${h}px`,
+    `background-image:url('${src}')`,
+    `background-size:${Math.round(k)}px ${Math.round(k)}px`,
+    `background-position:${-Math.round(ox * k)}px ${-Math.round(oy * k)}px`,
+    'background-repeat:no-repeat',
+  ].join(';');
+  return { w, h, style };
 }
 
 function artImg(name, { state = null, cls = 'life-img', alt = null } = {}) {
@@ -1184,14 +1247,14 @@ function renderBoard() {
   const b = S.board;
 
   const pieceEl = (piece, where) => {
+    const view = pieceView(piece, where === 'plate' ? 58 : 84);
     const node = el('div', {
       class: `life-piece${S.sel.kind === 'piece' && S.sel.id === piece.id ? ' is-selected' : ''} life-piece-${piece.part}${where === 'plate' ? ' is-on-plate' : ''}`,
       dataset: { id: piece.id, word: piece.word, part: piece.part },
-    }, [
-      el('div', { class: 'life-piece-art', style: CLIPS[piece.part] ? `clip-path:${CLIPS[piece.part]}` : '' }, [
-        artImg(piece.word, { cls: 'life-piece-img' }),
-      ]),
-    ]);
+      title: `${piece.word} 조각`,
+    }, view
+      ? [el('div', { class: 'life-piece-art', style: view.style })]
+      : [el('div', { class: 'life-piece-art' }, [artImg(piece.word, { cls: 'life-piece-img' })])]);
     node.dataset.drag = 'piece';
     node.dataset.kind = 'piece';
     node.addEventListener('click', (ev) => {
@@ -1203,12 +1266,18 @@ function renderBoard() {
     return node;
   };
 
+  // 같은 재료의 조각이 흩어지지 않게 왼쪽·오른쪽 반, 사분의 1 순서로 늘어놓는다.
+  const PART_ORDER = { whole: 0, left: 1, right: 2, q1: 3, q2: 4, q3: 5, q4: 6 };
+  const wordOrder = new Map();
+  b.pieces.forEach((p) => { if (!wordOrder.has(p.word)) wordOrder.set(p.word, wordOrder.size); });
+  const ordered = [...b.pieces].sort((x, y) => (wordOrder.get(x.word) - wordOrder.get(y.word)) || (PART_ORDER[x.part] - PART_ORDER[y.part]));
+
   const board = el('div', {
     class: 'life-cuttingboard', dataset: { drop: 'board' }, 'aria-label': '도마',
   }, [
     el('span', { class: 'life-cuttingboard-label', html: '🔪 도마' }),
     el('div', { class: 'life-board-grid' }, b.pieces.length
-      ? b.pieces.map((p) => pieceEl(p, 'board'))
+      ? ordered.map((p) => pieceEl(p, 'board'))
       : [el('span', { class: 'life-empty', html: '자를 과일·채소를 아래에서 골라 도마에 놓아요' })]),
     b.pieces.length ? el('span', { class: 'life-board-count', html: `${b.pieces.length}조각` }) : null,
   ]);
