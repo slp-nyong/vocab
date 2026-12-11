@@ -159,7 +159,7 @@ def main():
     # 배포본 캐시 버스터 일관성 (모든 모듈이 같은 버전을 쓴다)
     # ------------------------------------------------------------------
     html = urllib.request.urlopen(base + "index.html", timeout=20).read().decode("utf-8")
-    check("index.html 이 js/app.js?v=13 를 불러옴", "js/app.js?v=13" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
+    check("index.html 이 js/app.js?v=14 를 불러옴", "js/app.js?v=14" in html, html[html.find("app.js") - 40:html.find("app.js") + 30])
     js_sources = {}
     for name in ["app", "life", "scene", "learn", "db", "seed", "seed-assets", "admin", "backgrounds", "backup", "batch"]:
         js_sources[name] = urllib.request.urlopen(base + f"js/{name}.js", timeout=20).read().decode("utf-8")

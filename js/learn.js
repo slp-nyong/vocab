@@ -4,7 +4,7 @@
 // 모든 자료는 공통 DB(store.words / defaultImageUrl / assetsOfWord / stateLabel)를 그대로 쓴다.
 
 import { $, el, esc, toast, openModal } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=13';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=14';
 import { POS_LIST, PLACES, UNCATEGORIZED, stateLabel } from './config.js';
 import { placeholderArt } from './art.js';
 
@@ -147,6 +147,47 @@ const AUDIO_WORDS = {
 
 const AUDIO_IDS = new Set(Object.values(AUDIO_WORDS));
 
+// ③ 생활 속 어휘의 지시 30문장 + 안내·칭찬 6문장 (같은 edge-tts ko-KR-SunHiNeural 음성).
+// 파일 이름 l_01 … l_36 — 문장을 그대로 열쇠로 쓴다. 지시 문장을 고치면 이 표도 함께 고친다.
+const AUDIO_LINES = {
+  '냉장고 문을 열어 보세요.': 'l_01',
+  '사과를 위칸에 넣어 보세요.': 'l_02',
+  '우유를 가운데칸에 넣어 보세요.': 'l_03',
+  '냉장고 문을 닫아 보세요.': 'l_04',
+  '수도꼭지를 틀어 물을 틀어 보세요.': 'l_05',
+  '수세미에 세제를 묻혀 보세요.': 'l_06',
+  '접시를 문질러 거품을 내 보세요.': 'l_07',
+  '접시를 물로 헹궈 보세요.': 'l_08',
+  '깨끗한 접시를 건조대에 놓아 보세요.': 'l_09',
+  '사과를 도마 위에 놓아 보세요.': 'l_10',
+  '사과를 두 조각으로 잘라 보세요.': 'l_11',
+  '사과를 네 조각으로 잘라 보세요.': 'l_12',
+  '자른 사과 두 조각을 접시에 담아 보세요.': 'l_13',
+  '남은 사과 조각을 모두 접시에 담아 보세요.': 'l_14',
+  '냄비를 가스레인지에 올려 보세요.': 'l_15',
+  '고기를 냄비에 넣어 보세요.': 'l_16',
+  '불을 켜 보세요.': 'l_17',
+  '고기를 뒤집개로 뒤집어 보세요.': 'l_18',
+  '불을 끄고 그릇에 담아 보세요.': 'l_19',
+  '전자레인지 문을 열어 보세요.': 'l_20',
+  '밥을 그릇에 담아 넣어 보세요.': 'l_21',
+  '문을 닫아 보세요.': 'l_22',
+  '30초를 맞춰 보세요.': 'l_23',
+  '시작을 눌러 데워 보세요.': 'l_24',
+  '엄마 앞에 접시를 놓아 보세요.': 'l_25',
+  '엄마 접시에 밥을 담아 보세요.': 'l_26',
+  '남자아이 앞에 컵을 놓아 보세요.': 'l_27',
+  '남자아이 컵에 우유를 따라 보세요.': 'l_28',
+  '엄마의 밥을 한 번 먹어 보세요.': 'l_29',
+  '엄마의 빈 그릇을 치워 보세요.': 'l_30',
+  '잘했어요': 'l_31',
+  '지시를 모두 해냈어요. 잘했어요': 'l_32',
+  '그릇이나 접시를 골라 주세요': 'l_33',
+  '데우는 중이에요. 기다려 주세요': 'l_34',
+  '다 됐어요': 'l_35',
+  '새 식사를 시작해요': 'l_36',
+};
+
 let speechWarned = false;
 
 /* 브라우저 TTS 폴백 (관리자에서 새로 등록한 어휘·문장) ------------------ */
@@ -237,12 +278,14 @@ function speakWithSynth(line, rate) {
 
 // 어휘 id(또는 어휘명)로 음성 파일 주소를 찾는다. 없으면 null → TTS 폴백.
 function audioSource(text, kind, wordId) {
+  const key = String(text || '').trim();
   let id = null;
   if (wordId && AUDIO_IDS.has(wordId)) {
     id = wordId;
-  } else {
-    const key = String(text || '').trim();
-    if (Object.prototype.hasOwnProperty.call(AUDIO_WORDS, key)) id = AUDIO_WORDS[key];
+  } else if (Object.prototype.hasOwnProperty.call(AUDIO_WORDS, key)) {
+    id = AUDIO_WORDS[key];
+  } else if (Object.prototype.hasOwnProperty.call(AUDIO_LINES, key)) {
+    return `${AUDIO_BASE}${AUDIO_LINES[key]}.mp3`;
   }
   if (!id) return null;
   return `${AUDIO_BASE}${kind === 'sentence' ? 's' : 'w'}_${id}.mp3`;

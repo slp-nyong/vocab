@@ -4,9 +4,9 @@
 // 모든 활동은 '자유 조작'과 '지시 수행' 두 모드에서 쓸 수 있고, 어려운 조작은 큰 대체 버튼으로도 한다.
 
 import { $, el, esc, uid, toast, confirmDialog, loadImage } from './utils.js';
-import { store, defaultImageUrl, stateImageUrl } from './db.js?v=13';
+import { store, defaultImageUrl, stateImageUrl } from './db.js?v=14';
 import { placeholderArt, backgroundDataUrl } from './art.js';
-import { speakLine, stopSpeech } from './learn.js?v=13';
+import { speakLine, stopSpeech } from './learn.js?v=14';
 
 /* ------------------------------------------------------------------ */
 /* 설정 · 상수                                                          */
@@ -250,14 +250,17 @@ function pieceView(piece, target = 84) {
   let oy = box.y;
   if (piece.part === 'right' || piece.part === 'q2' || piece.part === 'q4') ox += box.w / 2;
   if (piece.part === 'q3' || piece.part === 'q4') oy += box.h / 2;
+  const kPx = Math.round(k);
+  const oxPx = -Math.round(ox * k);
+  const oyPx = -Math.round(oy * k);
   const style = [
     `width:${w}px`, `height:${h}px`,
     `background-image:url('${src}')`,
-    `background-size:${Math.round(k)}px ${Math.round(k)}px`,
-    `background-position:${-Math.round(ox * k)}px ${-Math.round(oy * k)}px`,
+    `background-size:${kPx}px ${kPx}px`,
+    `background-position:${oxPx}px ${oyPx}px`,
     'background-repeat:no-repeat',
   ].join(';');
-  return { w, h, style };
+  return { w, h, style, art: { src, kPx, oxPx, oyPx } };
 }
 
 function artImg(name, { state = null, cls = 'life-img', alt = null } = {}) {
@@ -596,11 +599,35 @@ function panelTitle(text, sub = '') {
   ]);
 }
 
-function statusRows(rows) {
-  return el('div', { class: 'life-status' }, rows.filter(Boolean).map(([label, value, tone]) => el('div', { class: `life-status-row${tone ? ` is-${tone}` : ''}` }, [
-    el('span', { class: 'life-status-label', html: label }),
-    el('b', { class: 'life-status-value', html: value }),
-  ])));
+/* 상태는 세로 표 대신 1~2줄짜리 요약 칩으로 압축한다 — 무대·버튼과 한 화면에 함께 보이게. */
+function statusChips(rows) {
+  return el('div', { class: 'life-chips-row', role: 'status', 'aria-label': '상태' },
+    rows.filter(Boolean).map(([label, value, tone]) => el('span', {
+      class: `life-chip${tone ? ` is-${tone}` : ''}`,
+    }, [
+      el('span', { class: 'life-chip-label', html: label }),
+      el('b', { class: 'life-chip-value', html: value }),
+    ])));
+}
+
+/* 핵심 조작 버튼 묶음 — 무대 바로 아래에 둔다 (재료 고르기 위). */
+function actionBar(buttons, { extra = null, hint = '', label = '🔘 눌러서 해요' } = {}) {
+  return el('section', { class: 'life-actions', 'aria-label': '조작 버튼' }, [
+    el('div', { class: 'life-actions-head' }, [
+      el('span', { class: 'life-actions-label', html: label }),
+      extra,
+    ]),
+    bigButtons(buttons),
+    hint ? el('p', { class: 'life-actions-hint', html: hint }) : null,
+  ]);
+}
+
+/* 무대 → 조작 버튼 → (옆/아래) 재료·상태 — 세 기기에서 같은 순서로 읽힌다. */
+function workspace(stage, actions, side) {
+  return el('div', { class: 'life-workspace' }, [
+    el('div', { class: 'life-stage-wrap' }, [stage, actions]),
+    side,
+  ]);
 }
 
 function bigButtons(list) {
@@ -866,25 +893,22 @@ function renderFridge() {
     selected,
     tray,
     panelTitle('📋 상태'),
-    statusRows([
-      ['문', f.open ? '열려 있어요' : '닫혀 있어요', f.open ? 'ok' : 'muted'],
-      ['위칸', `${f.slots.top.length}개`],
-      ['가운데칸', `${f.slots.mid.length}개`],
-      ['아래칸', `${f.slots.bot.length}개`],
-      ['꺼낸 음식', `${f.bench.length}개`],
+    statusChips([
+      ['문', f.open ? '열림' : '닫힘', f.open ? 'ok' : 'muted'],
+      ['위', `${f.slots.top.length}`],
+      ['가운데', `${f.slots.mid.length}`],
+      ['아래', `${f.slots.bot.length}`],
+      ['꺼냄', `${f.bench.length}`],
     ]),
-    panelTitle('🔘 대체 버튼', '끌기 어려울 때 눌러서 해요'),
-    bigButtons([
-      { act: 'door', label: f.open ? '🚪 문 닫기' : '🚪 문 열기', cls: 'primary' },
-      { act: 'top', label: '⬆️ 위칸에 넣기' },
-      { act: 'mid', label: '↔️ 가운데칸에 넣기' },
-      { act: 'bot', label: '⬇️ 아래칸에 넣기' },
-      { act: 'take', label: '🧺 꺼내기' },
-    ]),
-    el('p', { class: 'field-hint', html: '문이 닫혀 있으면 안쪽을 만질 수 없어요. 문을 열고 음식을 넣어 보세요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stageWrap, side]);
+  return workspace(stageWrap, actionBar([
+    { act: 'door', label: f.open ? '🚪 문 닫기' : '🚪 문 열기', cls: 'primary' },
+    { act: 'top', label: '⬆️ 위칸에 넣기' },
+    { act: 'mid', label: '↔️ 가운데칸에 넣기' },
+    { act: 'bot', label: '⬇️ 아래칸에 넣기' },
+    { act: 'take', label: '🧺 꺼내기' },
+  ], { label: '🚪 문 · 칸', hint: '문이 닫혀 있으면 안쪽을 만질 수 없어요. 문을 먼저 열어요.' }), side);
 }
 
 function fridgeDoor() {
@@ -995,9 +1019,58 @@ function sinkBadge(item) {
   return { text: '깨끗해요', tone: 'clean' };
 }
 
+/* 수도꼭지 그림 — 레버가 물 상태에 따라 돌아간다. 주둥이 끝은 가로 55%·세로 71% 지점.
+   물을 틀면 주둥이에서 개수대 안으로 물줄기가 내려온다 (SVG 밖으로 넘쳐 그린다). */
+function faucetSvg(on) {
+  const lever = on ? 'rotate(0 96 116)' : 'rotate(-26 96 116)';
+  const stream = on ? `
+  <g class="life-water is-on">
+    <rect x="105" y="91" width="10" height="150" rx="5" fill="url(#lifeWaterGrad)"/>
+    <circle class="life-drop d1" cx="103" cy="112" r="3.4" fill="#c8ecf8"/>
+    <circle class="life-drop d2" cx="117" cy="140" r="3" fill="#c8ecf8"/>
+    <circle class="life-drop d3" cx="102" cy="168" r="3.6" fill="#c8ecf8"/>
+    <ellipse class="life-splash" cx="110" cy="240" rx="26" ry="7" fill="#d6f0fa" opacity=".55"/>
+    <ellipse class="life-splash s2" cx="110" cy="240" rx="15" ry="4" fill="#ffffff" opacity=".5"/>
+  </g>` : '';
+  return `
+<svg class="life-faucet-svg" viewBox="0 18 200 114" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="lifeChrome" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8d99a0"/><stop offset=".26" stop-color="#f4f9fb"/>
+      <stop offset=".55" stop-color="#c9d4da"/><stop offset="1" stop-color="#8f9ca3"/>
+    </linearGradient>
+    <linearGradient id="lifeChromeDark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c888f"/><stop offset=".45" stop-color="#e2e9ec"/><stop offset="1" stop-color="#86939a"/>
+    </linearGradient>
+    <linearGradient id="lifeDeckGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7fafb"/><stop offset=".55" stop-color="#cfd8dc"/><stop offset="1" stop-color="#a6b2b8"/>
+    </linearGradient>
+    <linearGradient id="lifeWaterGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfeaf9" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#8ed6ee" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#7ecbe8" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="100" cy="126" rx="62" ry="6" fill="#7f8d94" opacity=".16"/>
+  <rect x="54" y="112" width="42" height="15" rx="7" fill="url(#lifeDeckGrad)"/>
+  <rect x="56" y="112" width="38" height="3" rx="1.5" fill="#ffffff" opacity=".8"/>
+  <rect x="64" y="72" width="20" height="44" rx="10" fill="url(#lifeChrome)"/>
+  <path d="M74 78 C74 34 110 34 110 78" stroke="url(#lifeChrome)" stroke-width="18" fill="none"/>
+  <path d="M70 96 C70 48 80 44 92 42" stroke="#ffffff" stroke-width="4" fill="none" opacity=".7" stroke-linecap="round"/>
+  <rect x="100" y="64" width="20" height="28" rx="9" fill="url(#lifeChromeDark)"/>
+  <rect x="103" y="84" width="14" height="11" rx="4" fill="#7f8c93"/>
+  <ellipse cx="74" cy="115" rx="13" ry="4" fill="#aebac0"/>
+  <circle cx="74" cy="112" r="6" fill="#b8c4ca"/>
+  <g transform="${lever}">
+    <rect x="94" y="111" width="46" height="10" rx="5" fill="url(#lifeChrome)"/>
+    <rect x="94" y="111" width="46" height="3" rx="1.5" fill="#ffffff" opacity=".75"/>
+    <circle cx="97" cy="116" r="7" fill="#9aa7ad"/>
+  </g>${stream}
+</svg>`;
+}
+
 function renderSink() {
   const sk = S.sink;
-
   const washer = (item) => {
     const badge = sinkBadge(item);
     const node = el('div', {
@@ -1038,32 +1111,53 @@ function renderSink() {
     return node;
   });
 
-  const tap = el('div', { class: `life-tap${sk.water ? ' is-on' : ''}` }, [
+  /* --- 진짜 싱크대 모양: 상판 · 수도꼭지 · 오목한 개수대 · 세제통/수세미 · 건조대 --- */
+  const faucet = el('div', { class: `life-tap life-faucet${sk.water ? ' is-on' : ''}` }, [
     el('button', {
-      class: 'life-tap-btn', type: 'button', dataset: { act: 'water' },
+      class: 'life-faucet-btn', type: 'button', dataset: { act: 'water' },
       'aria-label': sk.water ? '물 잠그기' : '물 틀기',
-    }, [
-      el('span', { class: 'life-tap-ico', 'aria-hidden': 'true', html: '🚰' }),
-      el('span', { class: 'life-tap-label', html: sk.water ? '물 잠그기' : '물 틀기' }),
-    ]),
-    el('span', { class: `life-water${sk.water ? ' is-on' : ''}`, 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
-    el('span', { class: 'life-tap-state', html: sk.water ? '물이 흐르고 있어요' : '수도꼭지를 눌러요' }),
+      title: sk.water ? '수도꼭지 — 눌러서 물 잠그기' : '수도꼭지 — 눌러서 물 틀기',
+      html: faucetSvg(sk.water),
+    }),
+    el('span', { class: 'life-faucet-tip', html: sk.water ? '💧 물 잠그기' : '🚰 물 틀기' }),
   ]);
-  tap.querySelector('.life-tap-btn').addEventListener('click', () => sinkAction('water'));
+  faucet.querySelector('.life-faucet-btn').addEventListener('click', () => {
+    if (Date.now() - S.lastDragEnd < 220) return;
+    sinkAction('water');
+  });
+
+  const soapBottle = el('button', {
+    class: `life-soap${sk.soap ? ' is-used' : ''}`, type: 'button', dataset: { act: 'soap' },
+    'aria-label': '수세미에 세제 묻히기',
+  }, [
+    el('span', { class: 'life-soap-pump', 'aria-hidden': 'true' }),
+    el('span', { class: 'life-soap-body', 'aria-hidden': 'true' }, [el('b', { html: '세제' })]),
+    el('span', { class: 'life-soap-name', html: sk.soap ? '묻혔어요' : '세제 묻히기' }),
+  ]);
+  soapBottle.addEventListener('click', () => {
+    if (Date.now() - S.lastDragEnd < 220) return;
+    sinkAction('soap');
+  });
 
   const scrubber = el('div', {
     class: `life-scrubber${sk.soap ? ' is-soapy' : ''}${S.sel.kind === 'tool' && S.sel.tool === '수세미' ? ' is-selected' : ''}`,
-    dataset: { drag: 'scrub', kind: 'scrub' },
-    title: '수세미',
+    dataset: { drag: 'scrub', kind: 'scrub' }, title: '수세미',
   }, [
     artImg('수세미', { cls: 'life-scrubber-img' }),
-    el('span', { class: 'life-scrubber-label', html: sk.soap ? '수세미 · 세제 묻음' : '수세미' }),
+    el('span', { class: 'life-scrubber-label', html: sk.soap ? '수세미 · 세제' : '수세미' }),
   ]);
+  scrubber.addEventListener('click', () => {
+    if (Date.now() - S.lastDragEnd < 220) return;
+    if (sk.soap) toast('수세미에 세제가 묻어 있어요 — 그릇을 골라 문질러요', 'ok', 2000);
+    else sinkAction('soap');
+  });
 
   const basin = el('div', {
-    class: 'life-basin', dataset: { drop: 'basin' }, 'aria-label': '싱크대 개수대',
+    class: `life-basin${sk.water ? ' is-filled' : ''}`, dataset: { drop: 'basin' }, 'aria-label': '싱크대 개수대',
   }, [
-    el('span', { class: 'life-basin-label', html: '🚰 개수대' }),
+    el('span', { class: 'life-basin-label', html: '개수대' }),
+    el('span', { class: 'life-basin-water', 'aria-hidden': 'true' }),
+    el('span', { class: 'life-basin-drain', 'aria-hidden': 'true' }),
     el('div', { class: 'life-wash-grid' }, basinItems.length ? basinItems : [el('span', { class: 'life-empty', html: '씻을 그릇을 아래에서 골라 넣어요' })]),
   ]);
   basin.addEventListener('click', (ev) => {
@@ -1073,23 +1167,33 @@ function renderSink() {
   });
 
   const rack = el('div', {
-    class: 'life-rack', dataset: { drop: 'rack' }, 'aria-label': '건조대',
+    class: 'life-rack', dataset: { drop: 'rack' }, 'aria-label': '식기 건조대',
   }, [
-    el('span', { class: 'life-rack-label', html: '🧽 건조대' }),
+    el('span', { class: 'life-rack-slats', 'aria-hidden': 'true' }),
+    el('span', { class: 'life-rack-label', html: '식기 건조대' }),
     el('div', { class: 'life-rack-grid' }, rackItems.length ? rackItems : [el('span', { class: 'life-empty', html: '씻은 그릇을 여기 올려요' })]),
-  ]);
-
-  const stage = el('div', { class: 'life-sink-stage' }, [
-    el('div', { class: 'life-sink-hint', html: sk.water ? '💧 물이 흐르고 있어요' : '🚰 수도꼭지를 눌러 물을 틀어요' }),
-    tap,
-    el('div', { class: 'life-sink-bowl' }, [basin, scrubber]),
-    rack,
+    el('span', { class: 'life-rack-drip', 'aria-hidden': 'true' }),
   ]);
   rack.addEventListener('click', (ev) => {
     if (ev.target.closest('.life-rack-item')) return;
     if (Date.now() - S.lastDragEnd < 220) return;
     if (S.sel.kind === 'wash') sinkPlace('rack');
   });
+
+  const sinkUnit = el('div', { class: `life-sink-unit${sk.water ? ' is-on' : ''}` }, [
+    el('span', { class: 'life-sink-wall', 'aria-hidden': 'true' }),
+    faucet,
+    el('div', { class: 'life-sink-deck' }, [
+      basin,
+      el('div', { class: 'life-sink-caddy' }, [soapBottle, scrubber]),
+    ]),
+    rack,
+  ]);
+
+  const stage = el('div', { class: 'life-sink-stage' }, [
+    el('div', { class: 'life-sink-hint', html: sk.water ? '💧 수돗물이 개수대 안으로 내려오고 물이 차오르고 있어요' : '🚰 위 수도꼭지를 누르면 물이 나와요' }),
+    sinkUnit,
+  ]);
 
   const tray = el('div', { class: 'life-tray' }, SINK_TRAY.map((name) => markSelected(trayItem(name), isSelected(name))));
   tray.querySelectorAll('.life-tray-item').forEach((node) => {
@@ -1105,26 +1209,23 @@ function renderSink() {
   const side = el('aside', { class: 'life-side' }, [
     panelTitle('🧺 씻을 그릇', '누르면 개수대에 들어가요'),
     tray,
-    panelTitle('📋 상태', sk.water ? '물이 흐르고 있어요' : '물이 잠겨 있어요'),
-    statusRows([
+    panelTitle('📋 상태'),
+    statusChips([
       ['물', sk.water ? '틀었어요' : '잠갔어요', sk.water ? 'ok' : 'muted'],
       ['수세미', sk.soap ? '세제 묻음' : '세제 없음', sk.soap ? 'ok' : 'muted'],
-      ['거품 상태', `${sk.items.filter((i) => i.foam > 0).length}개`],
-      ['깨끗한 그릇', `${clean}개`],
+      ['거품', `${sk.items.filter((i) => i.foam > 0).length}개`],
+      ['깨끗', `${clean}개`],
       ['건조대', `${sk.items.filter((i) => i.place === 'rack').length}개`],
     ]),
-    panelTitle('🔘 대체 버튼', '끌기 어려울 때 눌러서 해요'),
-    bigButtons([
-      { act: 'water', label: sk.water ? '🚰 물 잠그기' : '💧 물 틀기', cls: 'primary' },
-      { act: 'soap', label: '🧴 수세미에 세제 묻히기' },
-      { act: 'scrub', label: '🫧 문지르기' },
-      { act: 'rinse', label: '💦 헹구기' },
-      { act: 'rack', label: '🧽 건조대에 놓기' },
-    ]),
-    el('p', { class: 'field-hint', html: '수세미에 세제를 묻히고 그릇을 문지르면 거품이 생겨요. 물을 틀고 헹구면 깨끗해져요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stage, side]);
+  return workspace(stage, actionBar([
+    { act: 'water', label: sk.water ? '🚰 물 잠그기' : '💧 물 틀기', cls: 'primary' },
+    { act: 'soap', label: '🧴 세제 묻히기' },
+    { act: 'scrub', label: '🫧 문지르기' },
+    { act: 'rinse', label: '💦 헹구기' },
+    { act: 'rack', label: '🧽 건조대에 놓기' },
+  ], { label: '🚰 씻기', hint: '수세미에 세제를 묻히고 그릇을 문지르면 거품이 생겨요.' }), side);
 }
 
 function sinkAdd(word) {
@@ -1239,6 +1340,60 @@ function sinkAction(act) {
 
 const BOARD_TRAY = ['사과', '바나나', '당근', '오이', '감자', '양파', '빵', '귤', '딸기', '수박', '포도'];
 
+/* 잘린 단면 — 속살 색과 씨·결 모양. 자른 면에 입체적으로 드러나게 한다. */
+const CUT_STYLES = {
+  사과: { flesh: '#fdf6e7', flesh2: '#f3e2c0', edge: '#d0625a', pattern: 'seed', seed: '#7b5330' },
+  수박: { flesh: '#f45b62', flesh2: '#e8384a', edge: '#2f8b46', pattern: 'seed', seed: '#2f2622' },
+  당근: { flesh: '#f7a441', flesh2: '#ef8b26', edge: '#dd6f14', pattern: 'core', seed: '#fbd08a' },
+  오이: { flesh: '#dcefb2', flesh2: '#c7e494', edge: '#4f8b3b', pattern: 'seed', seed: '#f4fbe4' },
+  감자: { flesh: '#f8eec8', flesh2: '#efdfa8', edge: '#d7b165', pattern: 'crumb', seed: '#e0c78d' },
+  양파: { flesh: '#f8f0f8', flesh2: '#efe0ef', edge: '#c9a3cf', pattern: 'ring', seed: '#d9b6dd' },
+  빵: { flesh: '#f8ebcc', flesh2: '#f0dcae', edge: '#c68a45', pattern: 'crumb', seed: '#d8a866' },
+  귤: { flesh: '#f9b04a', flesh2: '#f2952d', edge: '#e07d16', pattern: 'pulp', seed: '#fdd79a' },
+  딸기: { flesh: '#f8eeef', flesh2: '#f4dcd8', edge: '#d9223b', pattern: 'core', seed: '#f7cba7' },
+  포도: { flesh: '#e7d8f3', flesh2: '#d9c4ea', edge: '#7c53a4', pattern: 'pulp', seed: '#f3e9fb' },
+  바나나: { flesh: '#fdf7dd', flesh2: '#f7eebc', edge: '#e6c544', pattern: 'core', seed: '#fdf3c4' },
+};
+
+// 그림 조각에서 칼이 지나간 면 — left 조각은 오른쪽, q2는 왼쪽+아래 …
+function cutEdgesOf(part) {
+  if (part === 'left') return ['right'];
+  if (part === 'right') return ['left'];
+  if (part === 'q1') return ['right', 'bottom'];
+  if (part === 'q2') return ['left', 'bottom'];
+  if (part === 'q3') return ['right', 'top'];
+  if (part === 'q4') return ['left', 'top'];
+  return [];
+}
+
+function cutFace(word, edge, view, pc) {
+  const st = CUT_STYLES[word] || { flesh: '#f7ecd8', flesh2: '#eddcc0', edge: '#c9a06a', pattern: 'none', seed: '#e2cba2' };
+  const b = Math.max(4, Math.round(pc * 0.12));          // 자른 면 띠 두께
+  const insetY = Math.round(view.h * 0.06);              // 과일 꼭지·잎을 덮지 않게 안쪽으로
+  const insetX = Math.round(view.w * 0.04);
+  let left = 0;
+  let top = 0;
+  let width = b;
+  let height = view.h;
+  if (edge === 'right') { left = view.w - b; top = insetY; height = view.h - insetY * 2; }
+  else if (edge === 'left') { top = insetY; height = view.h - insetY * 2; }
+  else if (edge === 'bottom') { left = insetX; top = view.h - b; width = view.w - insetX * 2; height = b; }
+  else { left = insetX; width = view.w - insetX * 2; height = b; }
+  const mask = view.art
+    ? `-webkit-mask-image:url('${view.art.src}');mask-image:url('${view.art.src}');`
+      + `-webkit-mask-size:${view.art.kPx}px ${view.art.kPx}px;mask-size:${view.art.kPx}px ${view.art.kPx}px;`
+      + `-webkit-mask-position:${view.art.oxPx - left}px ${view.art.oyPx - top}px;mask-position:${view.art.oxPx - left}px ${view.art.oyPx - top}px;`
+      + '-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;'
+    : '';
+  const style = [
+    `--cut-flesh:${st.flesh}`, `--cut-flesh2:${st.flesh2}`, `--cut-edge:${st.edge}`, `--cut-seed:${st.seed}`,
+    `left:${left}px`, `top:${top}px`, `width:${width}px`, `height:${height}px`, mask,
+  ].join(';');
+  return el('span', {
+    class: `life-cut life-cut-${edge} is-${st.pattern}`, 'aria-hidden': 'true', style, dataset: { cut: word },
+  });
+}
+
 function boardPiecesOf(word) {
   return S.board.pieces.filter((p) => p.word === word);
 }
@@ -1255,6 +1410,11 @@ function renderBoard() {
     }, view
       ? [el('div', { class: 'life-piece-art', style: view.style })]
       : [el('div', { class: 'life-piece-art' }, [artImg(piece.word, { cls: 'life-piece-img' })])]);
+    // 자른 면에는 속살 단면을 덧그린다 — 반쪽은 한 면, 사분의 1은 두 면. 그림 모양대로 잘린다.
+    if (view) {
+      const pc = piece.part.startsWith('q') ? view.h * 2 : view.h;
+      cutEdgesOf(piece.part).forEach((edge) => node.append(cutFace(piece.word, edge, view, pc)));
+    }
     node.dataset.drag = 'piece';
     node.dataset.kind = 'piece';
     node.addEventListener('click', (ev) => {
@@ -1324,22 +1484,19 @@ function renderBoard() {
     panelTitle('🍎 자를 재료', '누르면 도마에 놓여요'),
     tray,
     panelTitle('📋 상태'),
-    statusRows([
-      ['도마 위', `${b.pieces.length}조각`],
+    statusChips([
+      ['도마', `${b.pieces.length}조각`],
       ['접시', `${b.plate.length}조각`],
       ['고른 조각', selPiece ? `${selPiece.word} (${selPiece.part === 'whole' ? '통째' : selPiece.part.startsWith('q') ? '사분의 1' : '반'})` : '없음', selPiece ? 'ok' : 'muted'],
     ]),
-    panelTitle('🔘 대체 버튼', '칼을 끌기 어려울 때 눌러서 잘라요'),
-    bigButtons([
-      { act: 'cut', label: '🔪 칼로 자르기', cls: 'primary' },
-      { act: 'plate', label: '🍽️ 접시에 담기' },
-      { act: 'plate-all', label: '🍽️ 남은 조각 모두 담기' },
-      { act: 'back', label: '↩ 도마로 되돌리기' },
-    ]),
-    el('p', { class: 'field-hint', html: '통째 → 두 조각 → 네 조각 순서로 잘라요. 조각을 하나씩 골라 접시에 담고, 남은 조각은 도마에 그대로 둘 수 있어요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stage, side]);
+  return workspace(stage, actionBar([
+    { act: 'cut', label: '🔪 칼로 자르기', cls: 'primary' },
+    { act: 'plate', label: '🍽️ 접시에 담기' },
+    { act: 'plate-all', label: '🍽️ 남은 조각 모두 담기' },
+    { act: 'back', label: '↩ 도마로 되돌리기' },
+  ], { label: '🔪 자르기 · 담기', hint: '통째 → 두 조각 → 네 조각 순서로 잘라요. 잘린 면에는 속살이 보여요.' }), side);
 }
 
 function boardAdd(word, part = 'whole') {
@@ -1541,25 +1698,22 @@ function renderStove() {
     panelTitle('🥩 재료', '누르면 냄비·프라이팬에 들어가요'),
     foodTray,
     panelTitle('📋 상태'),
-    statusRows([
+    statusChips([
       ['도구', st.pan || '없음', st.pan ? 'ok' : 'muted'],
       ['불', st.fire ? '켜짐' : '꺼짐', st.fire ? 'warn' : 'muted'],
       ['재료', `${st.items.length}개`],
       ['그릇', `${st.plate.length}개`],
     ]),
-    panelTitle('🔘 대체 버튼', '끌기 어려울 때 눌러서 해요'),
-    bigButtons([
-      { act: 'fire-on', label: '🔥 불 켜기', cls: 'primary' },
-      { act: 'fire-off', label: '🚫 불 끄기' },
-      { act: 'stir', label: '🥄 국자로 젓기' },
-      { act: 'flip', label: '🍳 뒤집개로 뒤집기' },
-      { act: 'flip-all', label: '🍳 모두 뒤집기' },
-      { act: 'dish', label: '🍽️ 그릇에 담기' },
-    ]),
-    el('p', { class: 'field-hint', html: '자유 조작에서는 정해진 요리법이 없어요. 채소를 프라이팬에 볶거나 고기를 냄비에 넣어도 괜찮아요. 불은 안전을 위해 어른과 함께 켜요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stage, side]);
+  return workspace(stage, actionBar([
+    { act: 'fire-on', label: '🔥 불 켜기', cls: 'primary' },
+    { act: 'fire-off', label: '🚫 불 끄기' },
+    { act: 'stir', label: '🥄 국자로 젓기' },
+    { act: 'flip', label: '🍳 뒤집개로 뒤집기' },
+    { act: 'flip-all', label: '🍳 모두 뒤집기' },
+    { act: 'dish', label: '🍽️ 그릇에 담기' },
+  ], { label: '🔥 불 · 조리', hint: '불은 안전을 위해 어른과 함께 켜고 꺼요.' }), side);
 }
 
 function stoveAdd(word) {
@@ -1686,16 +1840,22 @@ function microClockText(sec) {
   return `00:${String(s).padStart(2, '0')}`;
 }
 
-function containerView(container) {
+/* 용기 위에 음식이 담긴 한 덩어리 — 식탁의 그릇+음식처럼 보이게 한다. */
+function microDish(container, food) {
   const c = CONTAINERS.find((x) => x.key === container);
-  if (!c) return el('span', { class: 'life-empty', html: '용기를 골라요' });
-  if (c.art) {
-    return el('div', { class: 'life-micro-container', dataset: { container: c.key } }, [artImg(c.art, { cls: 'life-micro-container-img' })]);
-  }
-  return el('div', {
-    class: `life-micro-container is-metal${c.key === '은박' ? ' is-foil' : ''}`, dataset: { container: c.key },
-    html: `<span>${esc(c.key)}</span>`,
+  const node = el('div', {
+    class: `life-micro-container life-micro-dish${c && !c.safe ? ' is-metal' : ''}${container === '은박' ? ' is-foil' : ''}`,
+    dataset: { container, food: food || '' }, 'aria-label': food ? `${container}에 담긴 ${food}` : container,
   });
+  if (c && c.art) node.append(artImg(c.art, { cls: 'life-micro-container-img' }));
+  else node.append(el('span', { class: 'life-micro-container-draw', html: esc(container) }));
+  if (food) {
+    node.append(el('span', { class: 'life-micro-food' }, [
+      artImg(food, { cls: 'life-micro-food-img' }),
+      el('span', { class: 'life-micro-food-name', html: esc(food) }),
+    ]));
+  }
+  return node;
 }
 
 function renderMicrowave() {
@@ -1714,11 +1874,24 @@ function renderMicrowave() {
 
   const cavityInner = [
     el('div', { class: `life-micro-turntable${running ? ' is-spinning' : ''}` }, [
-      m.container ? containerView(m.container) : null,
-      m.food ? el('div', { class: 'life-micro-food' }, [artImg(m.food, { cls: 'life-micro-food-img' }), el('span', { html: esc(m.food) })]) : null,
-      !m.container && !m.food ? el('span', { class: 'life-empty', html: '문을 열고 음식과 용기를 넣어요' }) : null,
+      m.container
+        ? microDish(m.container, m.food)
+        : m.food
+          ? el('span', { class: 'life-micro-food' }, [artImg(m.food, { cls: 'life-micro-food-img' }), el('span', { html: esc(m.food) })])
+          : el('span', { class: 'life-empty', html: '문을 열고 음식과 용기를 넣어요' }),
     ]),
   ];
+
+  const picked = [m.pickContainer ? `용기 ${m.pickContainer}` : '', m.pickFood ? `음식 ${m.pickFood}` : ''].filter(Boolean).join(' · ');
+  const quick = el('div', { class: 'life-micro-quick' }, [
+    el('span', { class: 'life-micro-pick', html: m.open
+      ? (picked ? `고른 것: <b>${esc(picked)}</b> — 넣기를 누르면 한 번에 들어가요` : '음식과 용기를 고르면 여기서 바로 넣어요')
+      : '문을 열면 바로 넣을 수 있어요' }),
+    el('button', {
+      class: 'btn primary life-micro-insert', type: 'button', dataset: { act: 'insert' },
+      onclick: () => microAction('insert'),
+    }, ['⬇️ 안에 넣기']),
+  ]);
 
   const cavity = el('div', { class: `life-micro-cavity${m.open ? ' is-open' : ''}${running ? ' is-running' : ''}`, dataset: { drop: 'micro' } }, [
     el('div', { class: 'life-micro-light', 'aria-hidden': 'true' }),
@@ -1742,6 +1915,7 @@ function renderMicrowave() {
       el('span', { class: 'life-temp-badge', dataset: { temp: String(m.temp) }, html: `🌡️ ${tempLabel(m.temp)}` }),
       el('span', { class: 'life-micro-note', html: '학습용 가상 시간이에요 · 실제 조리 시간과 달라요' }),
     ]),
+    quick,
     m.notice ? el('div', { class: 'life-notice', role: 'status', html: m.notice }) : null,
   ]);
 
@@ -1775,38 +1949,39 @@ function renderMicrowave() {
     return node;
   }));
 
+  const timeRow = el('div', { class: 'life-time-row' }, [10, 30, 60].map((sec) => {
+    const btn = el('button', {
+      class: `btn tiny life-time${m.seconds === sec ? ' is-active' : ''}`, type: 'button', dataset: { sec: String(sec) },
+    }, [`${sec}초`]);
+    btn.addEventListener('click', () => microTime(sec));
+    return btn;
+  }));
+  const timeExtra = el('div', { class: 'life-actions-extra' }, [
+    el('span', { class: 'life-actions-extra-label', html: `⏱️ ${microClockText(m.remaining)}` }),
+    timeRow,
+  ]);
+
   const side = el('aside', { class: 'life-side' }, [
     panelTitle('🍚 데울 음식', '누르면 골라져요'),
     foodTray,
     panelTitle('🥣 용기 — 넣을 수 있는 것만', '안전을 먼저 확인해요'),
     containerChips,
-    panelTitle('⏱️ 시간 맞추기', `${microClockText(m.remaining)}`),
-    el('div', { class: 'life-time-row' }, [10, 30, 60].map((sec) => {
-      const btn = el('button', {
-        class: `btn tiny life-time${m.seconds === sec ? ' is-active' : ''}`, type: 'button', dataset: { sec: String(sec) },
-      }, [`${sec}초`]);
-      btn.addEventListener('click', () => microTime(sec));
-      return btn;
-    })),
     panelTitle('📋 상태'),
-    statusRows([
+    statusChips([
       ['문', m.open ? '열림' : '닫힘', m.open ? 'ok' : 'muted'],
-      ['안의 음식', m.food ? `${m.food}${m.container ? ` / ${m.container}` : ''}` : (m.pickFood ? `${m.pickFood} (넣기 전)` : '없음'), m.food ? 'ok' : 'muted'],
-      ['남은 시간', m.running ? microClockText(m.remaining) : m.remaining ? microClockText(m.remaining) : '—'],
+      ['안', m.food ? `${m.food} / ${m.container}` : (m.pickFood ? `${m.pickFood} (넣기 전)` : '비었어요'), m.food ? 'ok' : 'muted'],
+      ['남은 시간', m.running || m.remaining ? microClockText(m.remaining) : '—'],
       ['온도', tempLabel(m.temp), m.temp >= 2 ? 'warn' : 'muted'],
     ]),
-    panelTitle('🔘 대체 버튼', '끌기 어려울 때 눌러서 해요'),
-    bigButtons([
-      { act: 'door', label: m.open ? '🚪 문 닫기' : '🚪 문 열기', cls: 'primary' },
-      { act: 'insert', label: '⬇️ 안에 넣기' },
-      { act: 'start', label: '▶️ 시작' },
-      { act: 'stop', label: '⏸️ 정지' },
-      { act: 'take', label: '🧺 꺼내기' },
-    ]),
-    el('p', { class: 'field-hint', html: '금속·은박 용기는 전자레인지에 넣으면 안 돼요. 뜨거운 음식은 어른에게 도와달라고 해요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stage, side]);
+  return workspace(stage, actionBar([
+    { act: 'door', label: m.open ? '🚪 문 닫기' : '🚪 문 열기', cls: 'primary' },
+    { act: 'insert', label: '⬇️ 안에 넣기' },
+    { act: 'start', label: '▶️ 시작' },
+    { act: 'stop', label: '⏸️ 정지' },
+    { act: 'take', label: '🧺 꺼내기' },
+  ], { label: '📻 문 · 데우기', extra: timeExtra, hint: '금속·은박 용기는 넣으면 안 돼요. 뜨거운 음식은 어른에게 도와달라고 해요.' }), side);
 }
 
 function microDoor(force = null) {
@@ -1829,15 +2004,19 @@ function microInsert() {
     toast('먼저 전자레인지 문을 열어요', 'warn', 2200);
     return;
   }
+  if (m.running) { toast('데우는 중이에요', 'warn', 1800); return; }
   if (!word && !m.food) {
     toast('데울 음식을 먼저 골라요', 'warn', 2000);
     return;
   }
-  if (!container && !m.container) {
-    toast('음식을 담을 용기를 골라요', 'warn', 2200);
+  const chosen = container || m.container;
+  if (!chosen) {
+    m.notice = '음식을 담을 그릇이나 접시를 먼저 골라 주세요.';
+    sayLine('그릇이나 접시를 골라 주세요');
+    toast('음식을 담을 용기를 골라요 — 그릇이나 접시', 'warn', 2600);
+    render();
     return;
   }
-  const chosen = container || m.container;
   const info = CONTAINERS.find((c) => c.key === chosen);
   if (info && !info.safe) {
     m.notice = `⛔ ${info.label}은(는) 넣을 수 없어요. 금속은 전자레인지 안에서 불꽃이 튈 수 있어요. 그릇이나 접시를 골라 주세요.`;
@@ -1846,10 +2025,9 @@ function microInsert() {
     render();
     return;
   }
-  if (m.running) { toast('데우는 중이에요', 'warn', 1800); return; }
   pushHistory('microwave');
   if (word) m.food = word;
-  m.container = chosen;
+  m.container = chosen;   // 그릇만 따로 넣었다면 그 안에 음식이 담긴 한 덩어리로 보인다
   m.notice = m.food ? `${m.food}을(를) ${m.container}에 담아 넣었어요. 시간을 맞추고 시작을 눌러요.` : '';
   m.pickFood = null;
   m.pickContainer = null;
@@ -2026,27 +2204,23 @@ function renderTable() {
     panelTitle('🍎 음식', '식기를 고른 뒤 음식을 골라 담아요'),
     foodTray,
     panelTitle('📋 상태', selFood ? `${selFood.name} ×${selFood.qty}` : (S.sel.slot ? TABLE_SLOTS.find((s) => s.key === S.sel.slot)?.label : '고른 것이 없어요')),
-    statusRows([
-      ['차린 식기', `${Object.values(t.slots).filter(Boolean).length}개`],
-      ['먹은 음식', `${Object.values(t.slots).filter(Boolean).reduce((n, d) => n + d.foods.filter((f) => f.qty === 0).length, 0)}개`],
-      ['치운 그릇', `${t.cleared.length}개`],
-      ['식탁 얼룩', t.stain ? '있어요' : '없어요', t.stain ? 'warn' : 'muted'],
-      ['행주', S.sel.kind === 'tool' && S.sel.tool === '행주' ? '들었어요' : '아래 버튼으로'],
+    statusChips([
+      ['식기', `${Object.values(t.slots).filter(Boolean).length}개`],
+      ['먹은', `${Object.values(t.slots).filter(Boolean).reduce((n, d) => n + d.foods.filter((f) => f.qty === 0).length, 0)}개`],
+      ['치운', `${t.cleared.length}개`],
+      ['얼룩', t.stain ? '있어요' : '없어요', t.stain ? 'warn' : 'muted'],
     ]),
-    panelTitle('🔘 대체 버튼', '끌기 어려울 때 눌러서 해요'),
-    bigButtons([
-      { act: 'eat', label: '🥄 먹기', cls: 'primary' },
-      { act: 'drink', label: '🥤 마시기' },
-      { act: 'share', label: '🍽️ 음식 나누기' },
-      { act: 'clear', label: '🧺 빈 그릇 치우기' },
-      { act: 'cloth', label: '🧽 행주 들기' },
-      { act: 'wipe', label: '🧽 식탁 닦기' },
-      { act: 'new', label: '🍽️ 새 식사 시작' },
-    ]),
-    el('p', { class: 'field-hint', html: '음식을 먹으면 수량이 줄고, 다 먹으면 빈 그릇이 돼요. 식탁이 더러워지면 행주로 닦고 새 식사를 시작해요.' }),
   ]);
 
-  return el('div', { class: 'life-workspace' }, [stage, side]);
+  return workspace(stage, actionBar([
+    { act: 'eat', label: '🥄 먹기', cls: 'primary' },
+    { act: 'drink', label: '🥤 마시기' },
+    { act: 'share', label: '🍽️ 음식 나누기' },
+    { act: 'clear', label: '🧺 빈 그릇 치우기' },
+    { act: 'cloth', label: '🧽 행주 들기' },
+    { act: 'wipe', label: '🧽 식탁 닦기' },
+    { act: 'new', label: '🍽️ 새 식사 시작' },
+  ], { label: '🥄 먹기 · 치우기', hint: '음식을 먹으면 수량이 줄고, 다 먹으면 빈 그릇이 돼요.' }), side);
 }
 
 function tableSelectedFood() {
@@ -2271,15 +2445,15 @@ function speakCurrent() {
   sayLine(ins.text);
 }
 
-function nextDirect() {
+function advanceDirect() {
   const list = directList();
-  if (S.direct.idx < list.length - 1) {
-    S.direct.idx += 1;
-  } else {
-    S.direct.idx = list.length;   // 완료 화면
-  }
+  const idx = S.direct.idx;
+  if (idx >= list.length) return;
+  const nextIdx = idx + 1;
+  S.direct.idx = nextIdx < list.length ? nextIdx : list.length;
   renderDirect();
-  speakCurrent();
+  if (nextIdx < list.length) speakCurrent();
+  else sayLine('지시를 모두 해냈어요. 잘했어요');
 }
 
 function renderDirect() {
@@ -2326,6 +2500,7 @@ function renderDirect() {
 
   const ins = list[idx];
   const isDone = done.includes(idx);
+  const isLast = idx === list.length - 1;
   const dots = el('div', { class: 'life-direct-dots' }, list.map((_, i) => el('span', {
     class: `life-direct-dot${done.includes(i) ? ' is-done' : ''}${i === idx ? ' is-current' : ''}`,
   })));
@@ -2339,19 +2514,28 @@ function renderDirect() {
     speakCurrent();
   });
 
+  /* 지시를 해내면 스스로 넘어가지 않고, 큰 [다음 지시 →] 버튼을 눌렀을 때만 넘어간다. */
+  const doneBox = isDone ? el('div', { class: 'life-direct-done-row' }, [
+    el('span', { class: 'life-direct-praise-badge', html: '👏 잘했어요!' }),
+    el('button', {
+      class: 'btn primary life-direct-next', type: 'button',
+      onclick: () => advanceDirect(),
+    }, [isLast ? '🎉 완료 →' : '다음 지시 →']),
+  ]) : null;
+
   const row = el('div', { class: 'life-direct-body' }, [
     el('div', { class: 'life-direct-top' }, [
       el('span', { class: 'life-direct-step', html: `지시 ${idx + 1} / ${list.length}` }),
       dots,
     ]),
     el('p', { class: `life-direct-text${isDone ? ' is-done' : ''}`, html: esc(ins.text) }),
+    doneBox,
     el('div', { class: 'life-direct-actions' }, [
       el('button', { class: 'btn tiny ghost life-direct-say', type: 'button', onclick: () => speakCurrent() }, ['🔊 다시 듣기']),
-      el('button', {
-        class: 'btn tiny life-direct-next', type: 'button',
-        onclick: () => nextDirect(),
-      }, ['다음 지시 →']),
-      isDone ? el('span', { class: 'life-direct-praise', html: '👏 잘했어요!' }) : null,
+      isDone ? null : el('button', {
+        class: 'btn tiny ghost life-direct-skip', type: 'button',
+        onclick: () => advanceDirect(),
+      }, ['건너뛰기 →']),
       pick,
     ]),
   ]);
@@ -2368,21 +2552,9 @@ function checkDirect() {
   try { ok = Boolean(ins.check()); } catch { ok = false; }
   if (!ok) return;
   S.direct.done.push(idx);
-  const areaAt = S.area;
-  const generation = S.direct;
   renderDirect();
   toast('잘했어요! 👏', 'ok', 1600);
   sayLine('잘했어요');
-  setTimeout(() => {
-    // 그사이 활동을 나가거나 초기화·모드 변경을 했으면 다음 지시로 넘기지 않는다.
-    if (S.mode !== 'direct' || S.area !== areaAt) return;
-    if (S.direct !== generation || S.direct.idx !== idx) return;
-    const nextIdx = idx + 1;
-    S.direct.idx = nextIdx < list.length ? nextIdx : list.length;
-    renderDirect();
-    if (nextIdx < list.length) speakCurrent();
-    else sayLine('지시를 모두 해냈어요. 잘했어요');
-  }, 1500);
 }
 
 /* ------------------------------------------------------------------ */

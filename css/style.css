@@ -2318,6 +2318,16 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 .life-direct-text.is-done { color: var(--mint); }
 .life-direct-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .life-direct-praise { font-size: 13px; font-weight: 800; color: var(--mint); }
+.life-direct-done-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 10px; }
+.life-direct-praise-badge {
+  font-size: 14px; font-weight: 900; color: #1d7a63; background: #e5f6ee;
+  border: 1px solid #b7e6d3; padding: 8px 12px; border-radius: 12px;
+}
+.life-direct-next {
+  flex: 1 1 170px; min-height: 52px; font-size: 16.5px; font-weight: 900; border-radius: 14px;
+  box-shadow: 0 6px 14px rgba(226, 100, 138, .28);
+}
+.life-direct-skip { opacity: .8; }
 .life-direct-pick { max-width: 100%; }
 .life-direct-restart { margin-left: auto; }
 
@@ -2385,8 +2395,33 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
   position: sticky; top: 10px;
 }
-.life-panel-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; }
-.life-panel-head .panel-title { font-size: 13.5px; }
+
+/* 무대 바로 아래에 붙는 조작 버튼 바 — 재료 고르기보다 위 */
+.life-actions {
+  display: grid; gap: 8px; padding: 10px 12px 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.life-actions-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; }
+.life-actions-label { font-size: 12.5px; font-weight: 800; color: var(--brand-deep); }
+.life-actions-extra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.life-actions-extra-label { font-family: 'SF Mono', 'Menlo', monospace; font-size: 13px; font-weight: 800; color: #33627e; }
+.life-actions-hint { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-mute); word-break: keep-all; }
+
+/* 상태는 1~2줄 요약 칩으로 */
+.life-chips-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.life-chip {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: var(--bg-warm); font-size: 11.5px; line-height: 1.55; white-space: nowrap;
+}
+.life-chip-label { color: var(--ink-mute); }
+.life-chip-value { font-weight: 800; }
+.life-chip.is-ok { background: #e5f6ee; }
+.life-chip.is-ok .life-chip-value { color: #1d7a63; }
+.life-chip.is-warn { background: #fdeee2; }
+.life-chip.is-warn .life-chip-value { color: #c2681f; }
+.life-chip.is-muted .life-chip-value { color: var(--ink-mute); font-weight: 600; }
+.life-panel-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; }.life-panel-head .panel-title { font-size: 13.5px; }
 .life-panel-head .panel-note { font-size: 11.5px; }
 .life-status { display: grid; gap: 5px; }
 .life-status-row { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13px; }
@@ -2431,7 +2466,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 /* ---------- 냉장고 ---------- */
 .life-fridge { width: 100%; max-width: 520px; margin: 0 auto; }
 .life-fridge-shell {
-  position: relative; aspect-ratio: 4 / 5; min-height: 300px; max-height: 560px; border-radius: 24px;
+  position: relative; aspect-ratio: 4 / 5; min-height: 300px; max-height: 470px; border-radius: 24px;
   background: linear-gradient(160deg, #f4f8fa, #dbe6ec); border: 3px solid #cfdde5; overflow: hidden;
   box-shadow: inset 0 0 0 6px #eef4f7, var(--shadow-md);
 }
@@ -2469,48 +2504,133 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 
 /* ---------- 싱크대 ---------- */
 .life-sink-stage {
-  position: relative; display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-lg);
-  background: linear-gradient(170deg, #f7fcfe, #e6f1f6); border: 1px solid #d6e7ee; box-shadow: var(--shadow-sm);
+  --faucet-w: 290px;
+  position: relative; display: grid; gap: 6px; padding: 10px 12px 12px; border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, #f7f9fa, #e3e8ea); border: 1px solid #d3dbde; box-shadow: var(--shadow-sm);
 }
-.life-sink-hint { font-size: 12.5px; font-weight: 700; color: #3f7084; }
-.life-tap { display: flex; align-items: center; gap: 12px; }
-.life-tap-btn {
-  position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
-  width: 104px; min-height: 100px; padding: 10px 8px; border-radius: 18px; border: 1px solid #cfe3ea;
-  background: linear-gradient(#ffffff, #eef8fb); cursor: pointer; font: inherit;
-  box-shadow: 0 3px 10px rgba(60,110,130,.08);
+.life-sink-hint { font-size: 12px; font-weight: 700; color: #47707f; }
+
+/* 상판 · 벽타일 · 개수대 — 실제 싱크대처럼 */
+.life-sink-unit {
+  position: relative; border-radius: 18px; padding: 0 10px 10px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #f6f9fa, #dde4e7 26%, #c7d1d5 78%, #bcc7cc);
+  border: 1px solid #b7c3c8;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 24px rgba(48, 70, 80, .12);
 }
-.life-tap.is-on .life-tap-btn { background: linear-gradient(#f2fbff, #d8f0fa); border-color: #8fd3ea; }
-.life-tap-ico { font-size: 40px; line-height: 1.05; }
-.life-water { display: none; position: relative; width: 16px; height: 62px; }
-.life-water.is-on { display: block; }
-.life-water::before {
-  content: ''; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
-  width: 6px; height: 100%; border-radius: 3px;
-  background: linear-gradient(180deg, #7fd0ee, #b9e6f7 80%, rgba(185,230,247,.2));
-  animation: life-stream .5s ease-in-out infinite alternate;
+.life-sink-wall {
+  display: block; height: 16px; margin: 0 -10px 2px; border-radius: 18px 18px 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.9) 0 1.5px, rgba(255,255,255,0) 1.5px 46px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.9) 0 1.5px, rgba(255,255,255,0) 1.5px 16px),
+    linear-gradient(180deg, #f2f6f7, #e2e9eb);
+  border-bottom: 1px solid #bfcbd0;
+  box-shadow: inset 0 -3px 6px rgba(90, 120, 130, .08);
 }
-@keyframes life-stream { from { transform: translateX(-50%) scaleY(.94); opacity: .8; } to { transform: translateX(-50%) scaleY(1); opacity: 1; } }
-.life-water i {
-  position: absolute; top: 0; width: 5px; height: 8px; border-radius: 50%;
-  background: #6cc4e8; animation: life-drop 1s linear infinite;
+
+/* 수도꼭지 */
+.life-tap.life-faucet {
+  position: relative; z-index: 3; width: min(100%, var(--faucet-w)); margin: 2px auto -6px;
 }
-.life-water i:nth-child(1) { left: 0; animation-delay: 0s; }
-.life-water i:nth-child(2) { left: 4px; animation-delay: .33s; }
-.life-water i:nth-child(3) { left: 8px; animation-delay: .66s; }
-@keyframes life-drop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(30px); opacity: .15; } }
-.life-tap-label { font-size: 11.5px; font-weight: 800; color: #3f7084; }
-.life-tap-state { font-size: 12px; color: var(--ink-mute); }
-.life-sink-bowl { position: relative; border-radius: 20px; border: 3px solid #cfe3ea; background: #eef7fa; padding: 10px; display: grid; gap: 10px; }
-.life-basin { min-height: 150px; border-radius: 14px; background: #e3f1f6; padding: 8px; position: relative; }
-.life-basin-label, .life-rack-label { font-size: 11.5px; font-weight: 800; color: #4b7d90; }
-.life-wash-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.life-wash { position: relative; display: grid; justify-items: center; gap: 2px; width: 88px; padding: 6px; border-radius: 12px; background: #fff; border: 2px solid #d8e7ec; cursor: pointer; touch-action: none; }
+.life-faucet-btn {
+  display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.life-faucet-btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; border-radius: 14px; }
+.life-faucet-svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 8px rgba(40, 60, 70, .16)); }
+.life-tap.is-on .life-faucet-svg { filter: drop-shadow(0 6px 10px rgba(70, 150, 180, .28)); }
+.life-faucet-tip {
+  position: absolute; left: 50%; top: -2px; transform: translateX(-50%);
+  padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .9);
+  border: 1px solid #d6e2e7; font-size: 10.5px; font-weight: 800; color: #4b7d90; white-space: nowrap;
+}
+
+/* 주둥이에서 개수대 안으로 떨어지는 물줄기 (SVG 안에서 그린다) */
+.life-water rect { animation: life-stream 0.5s ease-in-out infinite alternate; transform-origin: 110px 91px; }
+@keyframes life-stream { from { transform: scaleX(.82); opacity: .85; } to { transform: scaleX(1.06); opacity: 1; } }
+.life-water .life-drop { animation: life-drop 1.5s linear infinite; }
+.life-water .life-drop.d2 { animation-delay: .5s; }
+.life-water .life-drop.d3 { animation-delay: 1s; }
+@keyframes life-drop { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: .95; } 100% { transform: translateY(70px); opacity: 0; } }
+.life-water .life-splash { animation: life-splash 1.1s ease-in-out infinite; transform-origin: 110px 240px; }
+.life-water .life-splash.s2 { animation-delay: .55s; }
+@keyframes life-splash { 0%, 100% { transform: scale(.82); opacity: .3; } 50% { transform: scale(1.1); opacity: .7; } }
+
+/* 개수대 + 옆의 세제통·수세미 */
+.life-sink-deck { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 8px; align-items: stretch; margin-top: 6px; box-shadow: 0 -1px 0 rgba(255, 255, 255, .85); }
+.life-basin {
+  position: relative; min-height: 160px; padding: 16px 10px 12px; overflow: hidden;
+  border-radius: 16px 16px 22px 22px; border: 2px solid #bcc8cd;
+  background: linear-gradient(180deg, #b4c1c7, #d6e0e4 16%, #e9eff1 52%, #c9d5da);
+  box-shadow: inset 0 14px 22px rgba(58, 88, 100, .3), inset 0 -8px 14px rgba(58, 88, 100, .14), 0 2px 0 #fff;
+}
+.life-basin::before {
+  content: ''; position: absolute; inset: 5px; border-radius: 13px 13px 18px 18px;
+  border: 2px solid rgba(255, 255, 255, .55); pointer-events: none;
+}
+.life-basin-label {
+  position: absolute; left: 12px; top: 6px; font-size: 10.5px; font-weight: 800;
+  color: #58757f; letter-spacing: .2px;
+}
+.life-basin-water {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 0;
+  background: linear-gradient(180deg, rgba(150, 216, 240, .5), rgba(96, 178, 214, .62));
+  transition: height .8s ease;
+}
+.life-basin.is-filled .life-basin-water { height: 34%; }
+.life-basin-water::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -3px; height: 8px; border-radius: 50% 50% 0 0 / 6px 6px 0 0;
+  background: rgba(255, 255, 255, .45);
+}
+.life-basin-water::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: rgba(255, 255, 255, .7);
+}
+.life-basin-drain {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  width: 38px; height: 26px; border-radius: 50%; z-index: 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(60, 76, 82, .55) 0 2px, rgba(0,0,0,0) 2px 7px),
+    radial-gradient(ellipse at 50% 45%, #6d797e 0 42%, #9aa7ad 43% 66%, #ccd6da 67% 100%);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .7);
+}
+.life-wash-grid { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+.life-sink-caddy {
+  display: grid; gap: 6px; align-content: start; justify-items: center; padding: 6px 4px;
+  border-radius: 12px; border: 1px solid #c9d4d8;
+  background: linear-gradient(180deg, #f2f5f6, #dde4e7);
+  box-shadow: inset 0 1px 0 #fff;
+}
+.life-soap {
+  display: grid; justify-items: center; gap: 0; width: 82px; padding: 4px; border: 0; background: none;
+  cursor: pointer; font: inherit; color: inherit;
+}
+.life-soap-pump { position: relative; width: 26px; height: 10px; }
+.life-soap-pump::before {
+  content: ''; position: absolute; left: 4px; right: 4px; top: 0; height: 4px; border-radius: 2px;
+  background: linear-gradient(#dfe8eb, #9fb0b8);
+}
+.life-soap-pump::after {
+  content: ''; position: absolute; left: 50%; top: 3px; transform: translateX(-50%);
+  width: 8px; height: 8px; border-radius: 2px; background: #8fa3ab;
+}
+.life-soap-body {
+  display: grid; place-items: center; width: 36px; height: 44px; border-radius: 7px 7px 9px 9px;
+  background: linear-gradient(180deg, #9fd9ea, #4aaac8);
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .08), 0 2px 4px rgba(40, 80, 95, .18);
+}
+.life-soap-body b { font-size: 9.5px; color: #fff; letter-spacing: -.4px; }
+.life-soap.is-used .life-soap-body { background: linear-gradient(180deg, #c8ead9, #8fd0bb); }
+.life-soap-name { font-size: 9.5px; font-weight: 800; color: #4b7d90; }
+
+.life-wash { position: relative; display: grid; justify-items: center; gap: 2px; width: 84px; padding: 6px; border-radius: 12px; background: #fff; border: 2px solid #d8e7ec; cursor: pointer; touch-action: none; }
 .life-wash.is-selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
 .life-wash.is-dirty { background: #f8f2e8; }
 .life-wash.is-foam { background: #eef8ff; }
 .life-wash.is-clean { background: #f2fbf7; border-color: #b9e3d4; }
-.life-wash-img { width: 48px; height: 48px; object-fit: contain; pointer-events: none; }
+.life-wash-img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
 .life-wash-name { font-size: 11.5px; font-weight: 800; }
 .life-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
 .life-badge.is-dirty { background: #f6e3c8; color: #8a5a12; }
@@ -2518,17 +2638,37 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 .life-badge.is-clean { background: #d7f3e8; color: #1d7a63; }
 .life-foam { position: absolute; top: 2px; left: 4px; font-size: 13px; letter-spacing: -2px; }
 .life-dirt { position: absolute; top: 8px; right: 10px; width: 12px; height: 8px; border-radius: 50%; background: #b98a4e; opacity: .6; }
-.life-scrubber { display: grid; justify-items: center; gap: 2px; width: 84px; padding: 6px; border-radius: 12px; border: 2px dashed #bcd7e0; background: #fffdf6; cursor: grab; touch-action: none; justify-self: start; }
+.life-scrubber { display: grid; justify-items: center; gap: 2px; width: 82px; padding: 5px; border-radius: 12px; border: 2px dashed #bcd7e0; background: #fffdf6; cursor: grab; touch-action: none; }
 .life-scrubber.is-soapy { border-color: #6cc4e8; background: #eef9ff; }
 .life-scrubber.is-selected { outline: 2px solid var(--brand); }
-.life-scrubber-img { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
-.life-scrubber-label { font-size: 10.5px; font-weight: 700; color: #4b7d90; }
-.life-rack { border-radius: 14px; border: 2px dashed #cfe3ea; padding: 8px; background: #fff; min-height: 74px; }
-.life-rack-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.life-scrubber-img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+.life-scrubber-label { font-size: 10px; font-weight: 700; color: #4b7d90; }
+
+/* 물빠짐 홈이 있는 식기 건조대 */
+.life-rack {
+  position: relative; margin-top: 8px; padding: 14px 10px 14px; min-height: 78px;
+  border-radius: 12px; border: 2px solid #c3ced3;
+  background: linear-gradient(180deg, #f1f5f6, #dde5e8);
+  box-shadow: inset 0 2px 6px rgba(60, 90, 100, .14);
+  display: grid; gap: 4px;
+}
+.life-rack-slats {
+  position: absolute; inset: 6px; border-radius: 8px; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(132, 152, 162, .26) 0 2px, rgba(0, 0, 0, 0) 2px 11px),
+    linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0));
+  opacity: .85;
+}
+.life-rack-label { position: relative; font-size: 11px; font-weight: 800; color: #4b7d90; }
+.life-rack-grid { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .life-rack-item { display: grid; justify-items: center; width: 64px; cursor: pointer; touch-action: none; }
 .life-rack-item.is-selected { outline: 2px solid var(--brand); border-radius: 10px; }
 .life-rack-img { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
 .life-rack-name { font-size: 10px; font-weight: 700; color: var(--ink-mute); }
+.life-rack-drip {
+  position: absolute; left: 10px; right: 10px; bottom: 4px; height: 5px; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(120, 180, 205, 0), rgba(110, 175, 200, .75), rgba(120, 180, 205, 0));
+}
 
 /* ---------- 도마 ---------- */
 .life-board-stage {
@@ -2562,6 +2702,52 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
 .life-piece-right .life-piece-img, .life-piece-q2 .life-piece-img { left: calc(var(--pc) / -2); }
 .life-piece-q3 .life-piece-img { top: calc(var(--pc) / -2); }
 .life-piece-q4 .life-piece-img { left: calc(var(--pc) / -2); top: calc(var(--pc) / -2); }
+
+/* 자른 단면 — 칼이 지나간 면에 속살·씨·결이 드러나게 덮는다. 그림 모양(mask)대로만 보인다. */
+.life-cut { position: absolute; z-index: 2; pointer-events: none; border-radius: 7px; }
+.life-cut-right {
+  background: linear-gradient(90deg, var(--cut-flesh2) 0, var(--cut-flesh) 58%, #ffffff 97%);
+  box-shadow: inset 2px 0 4px rgba(120, 80, 50, .12);
+}
+.life-cut-left {
+  background: linear-gradient(270deg, var(--cut-flesh2) 0, var(--cut-flesh) 58%, #ffffff 97%);
+  box-shadow: inset -2px 0 4px rgba(120, 80, 50, .12);
+}
+.life-cut-bottom {
+  background: linear-gradient(0deg, var(--cut-flesh2) 0, var(--cut-flesh) 58%, #ffffff 97%);
+  box-shadow: inset 0 2px 4px rgba(120, 80, 50, .12);
+}
+.life-cut-top {
+  background: linear-gradient(180deg, var(--cut-flesh2) 0, var(--cut-flesh) 58%, #ffffff 97%);
+  box-shadow: inset 0 -2px 4px rgba(120, 80, 50, .12);
+}
+.life-cut::after { content: ''; position: absolute; inset: 2px 3px; border-radius: inherit; }
+.life-cut.is-seed::after {
+  background-image: radial-gradient(circle, var(--cut-seed) 1.3px, transparent 1.8px);
+  background-size: 100% 26%; background-repeat: repeat-y; background-position: center;
+}
+/* 가로로 놓인 자른 면(위·아래)에서는 씨가 옆으로 놓인다 */
+.life-cut-top.is-seed::after, .life-cut-bottom.is-seed::after {
+  background-size: 26% 100%; background-repeat: repeat-x;
+}
+.life-cut-top.is-ring::after, .life-cut-bottom.is-ring::after {
+  background-image: repeating-linear-gradient(0deg, rgba(180, 140, 190, .45) 0 1.5px, rgba(255, 255, 255, 0) 1.5px 5px);
+}
+.life-cut.is-core::after {
+  background-image: radial-gradient(ellipse at center, var(--cut-seed) 0 22%, transparent 30%);
+  background-size: 60% 46%; background-repeat: no-repeat; background-position: center;
+}
+.life-cut.is-ring::after {
+  background-image: repeating-linear-gradient(90deg, rgba(180, 140, 190, .45) 0 1.5px, rgba(255, 255, 255, 0) 1.5px 5px);
+}
+.life-cut.is-pulp::after {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, .55) 1px, transparent 1.5px);
+  background-size: 38% 34%; background-repeat: repeat; background-position: 2px 3px;
+}
+.life-cut.is-crumb::after {
+  background-image: radial-gradient(circle, rgba(176, 132, 74, .3) 1.1px, transparent 1.5px);
+  background-size: 42% 38%; background-repeat: repeat; background-position: 3px 4px;
+}
 .life-board-count { font-size: 11.5px; font-weight: 800; color: #7a5427; }
 .life-knife {
   position: absolute; right: 6px; top: 8px; display: grid; justify-items: center; gap: 2px;
@@ -2664,7 +2850,7 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   background: linear-gradient(170deg, #f8f8f6, #e9e9e4); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
 }
 .life-micro {
-  position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 5 / 4; min-height: 250px;
+  position: relative; width: 100%; max-width: 440px; margin: 0 auto; aspect-ratio: 5 / 4; min-height: 240px;
   border-radius: 20px; background: linear-gradient(160deg, #fdfdfb, #dcdcd4); border: 4px solid #cfcfc4;
   box-shadow: var(--shadow-md); overflow: hidden;
 }
@@ -2687,8 +2873,23 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   display: grid; place-items: center; color: #3c474c; font-weight: 800; font-size: 11px;
 }
 .life-micro-container.is-metal.is-foil { border-radius: 8px; }
-.life-micro-food { position: absolute; font-size: 10.5px; font-weight: 800; color: #fff; bottom: 6px; display: grid; justify-items: center; }
-.life-micro-food-img { width: 74px; height: 74px; object-fit: contain; }
+.life-micro-food { position: absolute; bottom: 4px; display: grid; justify-items: center; font-size: 10.5px; font-weight: 800; color: #fff; z-index: 2; }
+.life-micro-food-img { width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
+
+/* 그릇 + 음식이 한 덩어리로 보이도록 — 그릇 그림 위에 음식이 담긴다. */
+.life-micro-dish { position: relative; width: 130px; height: 130px; display: grid; place-items: center; }
+.life-micro-dish .life-micro-container-img { width: 100%; height: 100%; object-fit: contain; }
+.life-micro-dish .life-micro-food {
+  position: absolute; left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -58%);
+}
+.life-micro-dish .life-micro-food-img { width: 74px; height: 74px; }
+.life-micro-dish .life-micro-food-name { background: rgba(40, 46, 50, .62); padding: 0 5px; border-radius: 6px; font-size: 9.5px; }
+.life-micro-container-draw {
+  display: grid; place-items: center; color: #3c474c; font-size: 11px; font-weight: 800;
+}
+.life-micro-quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.life-micro-pick { font-size: 11.5px; color: var(--ink-soft); text-align: center; word-break: keep-all; }
+.life-micro-insert { min-height: 44px; font-size: 14px; padding: 8px 16px; }
 .life-micro-door {
   position: absolute; inset: 0; z-index: 4; border: 0; cursor: pointer; font: inherit;
   background: linear-gradient(150deg, #f4f4ee, #cfcfc5 70%);
@@ -2800,17 +3001,18 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-plate { max-width: 180px; margin: 0 auto; }
   .life-tabletop { padding: 44px 66px; }
   .life-person-img { width: 62px; height: 62px; }
+  .life-area-phase { display: none; }
 }
 @media (max-width: 560px) {
-  .life-head { gap: 2px; }
-  .life-head .page-sub { display: none; }
-  .life-head .page-head-actions { display: none; }
+  .life-head { display: none; }
   .life-toolbar { gap: 6px; padding: 8px; margin-bottom: 10px; }
   .life-mode-group { width: 100%; }
   .life-mode { flex: 1 1 0; padding: 8px 4px; font-size: 12.5px; min-height: 38px; }
-  .life-tools { width: 100%; gap: 6px; }
-  .life-tools .btn { flex: 0 1 auto; font-size: 11.5px; padding: 6px 8px; min-height: 36px; }
-  .life-tools .select { flex: 0 1 122px; min-width: 108px; }
+  .life-tools { width: 100%; gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .life-tools::-webkit-scrollbar { display: none; }
+  .life-tools .btn { flex: 0 1 auto; font-size: 10.5px; padding: 5px 6px; min-height: 32px; }
+  .life-tools .select { flex: 0 0 auto; min-width: 96px; font-size: 11.5px; }
+  .life-tools .life-home { display: none; }   /* 활동 머리의 ← 주방 버튼과 같은 역할 */
   .life-spot[data-area="fridge"] { left: 12% !important; top: 50% !important; }
   .life-spot[data-area="sink"] { left: 50% !important; top: 36% !important; }
   .life-spot[data-area="board"] { left: 50% !important; top: 53% !important; }
@@ -2827,9 +3029,38 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-fridge-shell { max-height: 460px; aspect-ratio: 3 / 4; }
   .life-fridge-item { width: 54px; }
   .life-fridge-item-img { width: 40px; height: 40px; }
-  .life-big { grid-template-columns: minmax(0, 1fr); }
-  .life-big-btn { min-height: 50px; font-size: 14px; }
-  .life-tray { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+  .life-big { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .life-big-btn { min-height: 40px; font-size: 12px; padding: 5px 4px; border-radius: 10px; line-height: 1.18; }
+  .life-actions { padding: 8px 10px 10px; gap: 6px; }
+  .life-actions-hint { display: none; }
+  .life-actions-label { font-size: 11.5px; }
+  .life-side { padding: 10px; gap: 8px; }
+  .life-panel-head { margin-top: 0; }
+  .life-tray { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .life-tray-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .life-tray-item { min-height: 62px; padding: 4px 2px 3px; border-radius: 10px; }
+  .life-tray-img { width: 34px; height: 34px; }
+  .life-tray-name { font-size: 10px; }
+  .life-tray-extra { display: none; }
+  .life-sink-stage { --faucet-w: 170px; padding: 6px 8px 8px; }
+  .life-sink-deck { grid-template-columns: minmax(0, 1fr) 74px; gap: 6px; margin-top: 4px; }
+  .life-basin { min-height: 120px; padding: 12px 8px 10px; }
+  .life-wash { width: 66px; padding: 4px; }
+  .life-wash-img { width: 34px; height: 34px; }
+  .life-wash-name { font-size: 10px; }
+  .life-soap { width: 68px; }
+  .life-rack { min-height: 52px; padding: 6px 8px; }
+  .life-fridge-shell { max-height: 340px; aspect-ratio: 3 / 4; }
+  .life-area-head { gap: 4px 8px; }
+  .life-area-title { font-size: 17px; }
+  .life-area-sub { display: none; }
+  .life-home-inline { padding: 4px 8px; font-size: 11px; min-height: 30px; }
+  .life-reset-all { display: none; }
+  .life-sink-hint { display: none; }
+  .life-tools .btn { font-size: 11px; padding: 5px 7px; min-height: 32px; }  .life-micro-dish { width: 108px; height: 108px; }
+  .life-micro-dish .life-micro-food-img { width: 50px; height: 50px; }
+  .life-micro-insert { min-height: 40px; font-size: 12.5px; }
+  .life-direct-next { min-height: 50px; font-size: 15.5px; }
   .life-tabletop { padding: 38px 46px; aspect-ratio: 1 / 1; }
   .life-person-img { width: 46px; height: 46px; }
   .life-tabletop-inner { padding: 6px; border-width: 5px; }
@@ -2840,15 +3071,21 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .life-food-chip-img { width: 14px; height: 14px; }
   .life-person-dad { left: 0; }
   .life-person-boy { right: 0; }
-  .life-micro { aspect-ratio: 4 / 3; }
+  .life-micro { aspect-ratio: auto; height: 218px; max-width: 100%; }
   .life-direct-text { font-size: 16px; }
   .life-direct-pick { flex: 1 1 100%; }
-  .life-board-slot { min-height: 240px; }
-  .life-cuttingboard { min-height: 220px; }
+  .life-board-slot { min-height: 200px; }
+  .life-cuttingboard { min-height: 190px; }
+  .life-plate { max-width: 126px; }
+  .life-stove-hot { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px; }
+  .life-safety { padding: 6px 9px; font-size: 11px; line-height: 1.4; }
+  .life-stove-plate { min-height: 150px; padding: 8px; }
+  .life-stove-plate-img { width: 62px; height: 62px; }
   .life-piece { --pc: 66px; }
   .life-knife { width: 58px; }
   .life-knife-img { width: 50px; height: 50px; }
-  .life-burner { min-height: 240px; }
+  .life-burner { min-height: 196px; padding: 22px 8px 10px; }
+  .life-pan { min-height: 150px; padding: 8px; }
 }
 @media (max-width: 400px) {
   .life-spot { font-size: 10.5px; padding: 6px 8px; }
