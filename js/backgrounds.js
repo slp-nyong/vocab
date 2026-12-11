@@ -4,7 +4,7 @@
 import {
   el, esc, uid, toast, openModal, confirmDialog, prepareImage, fileDropZone, formatDate,
 } from './utils.js';
-import { store, saveBackground, deleteBackground } from './db.js?v=11';
+import { store, saveBackground, deleteBackground } from './db.js?v=12';
 import { PLACES, CONTENTS } from './config.js';
 import { backgroundDataUrl } from './art.js';
 

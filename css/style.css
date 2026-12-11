@@ -2282,3 +2282,564 @@ table.batch-table .input { padding: 7px 9px; font-size: 12.5px; width: 92px; }
   .scene-print-root .scene-sheet-foot { font-size: 8pt; }
   .scene-print-root .scene-sheet-empty { font-size: 9pt; }
 }
+
+/* ================================================================== */
+/* ③ 생활 속 어휘 (Phase 4)                                            */
+/* ================================================================== */
+
+.life-head { align-items: flex-start; }
+.life-toolbar {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
+  padding: 12px 14px; margin-bottom: 14px;
+}
+.life-mode-group { display: inline-flex; gap: 6px; padding: 4px; background: var(--bg-warm); border-radius: 14px; }
+.life-mode {
+  border: 1px solid transparent; background: transparent; color: var(--ink-soft);
+  font: inherit; font-weight: 700; font-size: 13.5px; padding: 9px 14px; border-radius: 11px; cursor: pointer;
+  min-height: 42px;
+}
+.life-mode.active { background: #fff; border-color: var(--line-strong); color: var(--ink); box-shadow: var(--shadow-sm); }
+.life-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.life-tools .select { width: auto; min-width: 128px; }
+.life-toolbar .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.life-direct { padding: 14px 16px; margin-bottom: 14px; border-left: 5px solid var(--brand); }
+.life-direct[hidden] { display: none !important; }
+.life-direct-empty, .life-direct-done { display: flex; gap: 12px; align-items: center; }
+.life-direct-empty p, .life-direct-done p { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
+.life-direct-emoji { font-size: 26px; }
+.life-direct-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.life-direct-step { font-size: 12.5px; font-weight: 800; color: var(--brand-deep); }
+.life-direct-dots { display: inline-flex; gap: 5px; }
+.life-direct-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); display: inline-block; }
+.life-direct-dot.is-done { background: var(--mint); }
+.life-direct-dot.is-current { background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.life-direct-text { margin: 8px 0 10px; font-size: 18px; font-weight: 800; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.life-direct-text.is-done { color: var(--mint); }
+.life-direct-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.life-direct-praise { font-size: 13px; font-weight: 800; color: var(--mint); }
+.life-direct-pick { max-width: 100%; }
+.life-direct-restart { margin-left: auto; }
+
+.life-body { min-width: 0; }
+
+/* ---------- 주방 메인 ---------- */
+.life-home-wrap { display: grid; gap: 16px; min-width: 0; }
+.life-home-head { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; justify-content: space-between; }
+.life-home-title { margin: 0; font-size: 21px; }
+.life-home-sub { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-soft); max-width: 720px; word-break: keep-all; }
+.life-home-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.life-kitchen-stage {
+  position: relative; width: 100%; aspect-ratio: 3 / 2; max-height: 470px; min-height: 210px;
+  border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--line);
+  background: #f3ece2; box-shadow: var(--shadow-md);
+}
+.life-kitchen-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.life-kitchen-scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(46,42,40,.24));
+  pointer-events: none;
+}
+.life-spot {
+  position: absolute; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 13px; border-radius: 999px; cursor: pointer;
+  background: rgba(255,255,255,.94); border: 2px solid rgba(226,100,138,.5);
+  color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 800;
+  box-shadow: 0 6px 18px rgba(46,42,40,.18); min-height: 44px; max-width: 46%;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.life-spot:hover, .life-spot:focus-visible { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 10px 24px rgba(46,42,40,.26); }
+.life-spot-ico { font-size: 18px; }
+.life-spot-label { white-space: nowrap; }
+.life-kitchen-tip {
+  position: absolute; left: 14px; bottom: 12px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(46,42,40,.62); color: #fff; font-size: 12px; font-weight: 700;
+}
+.life-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.life-card {
+  display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card);
+  box-shadow: var(--shadow-sm); cursor: pointer; font: inherit; text-align: left; color: var(--ink); min-width: 0;
+}
+.life-card:hover { border-color: #f0c3d3; background: #fffafc; }
+.life-card-art { width: 62px; height: 62px; display: grid; place-items: center; background: var(--bg-warm); border-radius: 14px; overflow: hidden; }
+.life-card-img { width: 88%; height: 88%; object-fit: contain; }
+.life-card-text { display: grid; gap: 3px; min-width: 0; }
+.life-card-name { font-size: 14.5px; }
+.life-card-goal { font-size: 11.5px; color: var(--ink-mute); overflow-wrap: anywhere; }
+.life-card-open { font-size: 12px; font-weight: 800; color: var(--brand-deep); white-space: nowrap; }
+
+/* ---------- 활동 공통 ---------- */
+.life-area { display: grid; gap: 14px; min-width: 0; }
+.life-area-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.life-area-title-wrap { min-width: 0; flex: 1 1 220px; }
+.life-area-title { margin: 0; font-size: 20px; }
+.life-area-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-mute); overflow-wrap: anywhere; }
+.life-area-phase { flex: none; }
+.life-workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; min-width: 0; }
+.life-workspace > * { min-width: 0; }
+.life-stage-wrap { display: grid; gap: 10px; min-width: 0; }
+.life-side {
+  display: grid; gap: 10px; align-content: start; padding: 14px; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+  position: sticky; top: 10px;
+}
+.life-panel-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+.life-panel-head .panel-title { font-size: 13.5px; }
+.life-panel-head .panel-note { font-size: 11.5px; }
+.life-status { display: grid; gap: 5px; }
+.life-status-row { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13px; }
+.life-status-label { color: var(--ink-mute); }
+.life-status-value { font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.life-status-row.is-ok .life-status-value { color: var(--mint); }
+.life-status-row.is-warn .life-status-value { color: #c2681f; }
+.life-status-row.is-muted .life-status-value { color: var(--ink-mute); font-weight: 600; }
+.life-selected { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--brand-soft); font-size: 12.5px; color: var(--brand-deep); }
+.life-selected.is-empty { background: var(--bg-warm); color: var(--ink-mute); }
+.life-big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.life-big-btn {
+  min-height: 46px; font-size: 13px; font-weight: 800; padding: 8px 10px; border-radius: 12px;
+  white-space: normal; line-height: 1.25; overflow-wrap: anywhere;
+}
+.life-big-btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+.life-big-btn.primary:hover { background: var(--brand-deep); }
+
+.life-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; min-width: 0; }
+.life-tray-compact { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.life-tray-item {
+  display: grid; gap: 2px; justify-items: center; padding: 8px 4px 6px; border-radius: 12px;
+  border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; color: var(--ink);
+  min-width: 0; min-height: 84px; touch-action: none;
+}
+.life-tray-item:hover { border-color: #f0c3d3; background: #fffafc; }
+.life-tray-item.is-selected { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px rgba(226,100,138,.18) inset; }
+.life-tray-img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
+.life-tray-name { font-size: 11.5px; font-weight: 700; max-width: 100%; overflow-wrap: anywhere; }
+.life-tray-extra { font-size: 10px; color: var(--ink-mute); min-height: 12px; }
+.life-empty { font-size: 12px; color: var(--ink-mute); }
+.life-tablet { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.life-tablet-img { width: 56px; height: 56px; object-fit: contain; }
+.life-tablet-name { font-size: 11px; font-weight: 700; }
+.life-tablet-badge { font-size: 10px; color: var(--brand-deep); font-weight: 800; }
+.life-under-stage { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 14px; background: #fffdf9; min-width: 0; }
+.life-under-label { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+.life-bench { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.life-bench-item { border-radius: 10px; padding: 4px; }
+.life-bench-item.is-selected { background: var(--brand-soft); outline: 2px solid var(--brand); }
+
+/* ---------- 냉장고 ---------- */
+.life-fridge { width: 100%; max-width: 520px; margin: 0 auto; }
+.life-fridge-shell {
+  position: relative; aspect-ratio: 4 / 5; min-height: 300px; max-height: 560px; border-radius: 24px;
+  background: linear-gradient(160deg, #f4f8fa, #dbe6ec); border: 3px solid #cfdde5; overflow: hidden;
+  box-shadow: inset 0 0 0 6px #eef4f7, var(--shadow-md);
+}
+.life-fridge-cavity {
+  position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 7px;
+  border-radius: 14px; padding: 4px;
+  background: linear-gradient(170deg, #eaf5fa, #d9e9f1);
+  box-shadow: inset 0 0 26px rgba(60, 90, 100, .18);
+}
+.life-fridge-light { position: absolute; inset: 0; background: radial-gradient(120% 60% at 50% 0%, rgba(255,255,255,.85), rgba(255,255,255,0) 70%); pointer-events: none; }
+.life-fridge-shelf-rail { display: none; }
+.life-shelf {
+  position: relative; flex: 1 1 0; min-height: 0; border-radius: 12px; padding: 20px 8px 6px;
+  background: rgba(255,255,255,.72); border: 1px solid #d9e6ed; border-bottom: 4px solid #c9dae3;
+  display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; align-items: flex-start;
+}
+.life-shelf-label { position: absolute; left: 8px; top: 3px; font-size: 11px; color: #5d7480; font-weight: 700; }
+.life-shelf-label b { color: var(--brand-deep); }
+.life-shelf-items { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; align-items: flex-start; width: 100%; }
+.life-fridge-item { display: grid; justify-items: center; gap: 1px; width: 62px; padding: 2px; border-radius: 10px; cursor: grab; touch-action: none; }
+.life-fridge-item.is-selected { background: #fff0f5; outline: 2px solid var(--brand); }
+.life-fridge-item-img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
+.life-fridge-item-name { font-size: 10px; font-weight: 700; color: #3f5762; }
+.life-fridge-door {
+  position: absolute; inset: 0; z-index: 3; border: 0; cursor: pointer; font: inherit;
+  background: linear-gradient(145deg, #f7fbfd, #cfdee6 60%, #c2d4de);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  transform-origin: left center; transition: transform .35s ease, opacity .3s ease;
+}
+.life-fridge.is-open .life-fridge-door { transform: scaleX(.09); opacity: .85; }
+.life-fridge.is-open .life-fridge-door-text { opacity: 0; }
+.life-fridge-handle { width: 12px; height: 96px; border-radius: 8px; background: linear-gradient(90deg, #b9ccd6, #eaf3f7, #b9ccd6); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.life-fridge-door-text { font-size: 15px; font-weight: 800; color: #46606c; }
+.life-fridge:not(.is-open) .life-shelf { opacity: .55; filter: grayscale(.4); }
+
+/* ---------- 싱크대 ---------- */
+.life-sink-stage {
+  position: relative; display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, #f7fcfe, #e6f1f6); border: 1px solid #d6e7ee; box-shadow: var(--shadow-sm);
+}
+.life-sink-hint { font-size: 12.5px; font-weight: 700; color: #3f7084; }
+.life-tap { display: flex; align-items: center; gap: 12px; }
+.life-tap-btn {
+  position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 104px; min-height: 100px; padding: 10px 8px; border-radius: 18px; border: 1px solid #cfe3ea;
+  background: linear-gradient(#ffffff, #eef8fb); cursor: pointer; font: inherit;
+  box-shadow: 0 3px 10px rgba(60,110,130,.08);
+}
+.life-tap.is-on .life-tap-btn { background: linear-gradient(#f2fbff, #d8f0fa); border-color: #8fd3ea; }
+.life-tap-ico { font-size: 40px; line-height: 1.05; }
+.life-water { display: none; position: relative; width: 16px; height: 62px; }
+.life-water.is-on { display: block; }
+.life-water::before {
+  content: ''; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
+  width: 6px; height: 100%; border-radius: 3px;
+  background: linear-gradient(180deg, #7fd0ee, #b9e6f7 80%, rgba(185,230,247,.2));
+  animation: life-stream .5s ease-in-out infinite alternate;
+}
+@keyframes life-stream { from { transform: translateX(-50%) scaleY(.94); opacity: .8; } to { transform: translateX(-50%) scaleY(1); opacity: 1; } }
+.life-water i {
+  position: absolute; top: 0; width: 5px; height: 8px; border-radius: 50%;
+  background: #6cc4e8; animation: life-drop 1s linear infinite;
+}
+.life-water i:nth-child(1) { left: 0; animation-delay: 0s; }
+.life-water i:nth-child(2) { left: 4px; animation-delay: .33s; }
+.life-water i:nth-child(3) { left: 8px; animation-delay: .66s; }
+@keyframes life-drop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(30px); opacity: .15; } }
+.life-tap-label { font-size: 11.5px; font-weight: 800; color: #3f7084; }
+.life-tap-state { font-size: 12px; color: var(--ink-mute); }
+.life-sink-bowl { position: relative; border-radius: 20px; border: 3px solid #cfe3ea; background: #eef7fa; padding: 10px; display: grid; gap: 10px; }
+.life-basin { min-height: 150px; border-radius: 14px; background: #e3f1f6; padding: 8px; position: relative; }
+.life-basin-label, .life-rack-label { font-size: 11.5px; font-weight: 800; color: #4b7d90; }
+.life-wash-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.life-wash { position: relative; display: grid; justify-items: center; gap: 2px; width: 88px; padding: 6px; border-radius: 12px; background: #fff; border: 2px solid #d8e7ec; cursor: pointer; touch-action: none; }
+.life-wash.is-selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.life-wash.is-dirty { background: #f8f2e8; }
+.life-wash.is-foam { background: #eef8ff; }
+.life-wash.is-clean { background: #f2fbf7; border-color: #b9e3d4; }
+.life-wash-img { width: 48px; height: 48px; object-fit: contain; pointer-events: none; }
+.life-wash-name { font-size: 11.5px; font-weight: 800; }
+.life-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+.life-badge.is-dirty { background: #f6e3c8; color: #8a5a12; }
+.life-badge.is-foam { background: #dff0fb; color: #2b6f93; }
+.life-badge.is-clean { background: #d7f3e8; color: #1d7a63; }
+.life-foam { position: absolute; top: 2px; left: 4px; font-size: 13px; letter-spacing: -2px; }
+.life-dirt { position: absolute; top: 8px; right: 10px; width: 12px; height: 8px; border-radius: 50%; background: #b98a4e; opacity: .6; }
+.life-scrubber { display: grid; justify-items: center; gap: 2px; width: 84px; padding: 6px; border-radius: 12px; border: 2px dashed #bcd7e0; background: #fffdf6; cursor: grab; touch-action: none; justify-self: start; }
+.life-scrubber.is-soapy { border-color: #6cc4e8; background: #eef9ff; }
+.life-scrubber.is-selected { outline: 2px solid var(--brand); }
+.life-scrubber-img { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
+.life-scrubber-label { font-size: 10.5px; font-weight: 700; color: #4b7d90; }
+.life-rack { border-radius: 14px; border: 2px dashed #cfe3ea; padding: 8px; background: #fff; min-height: 74px; }
+.life-rack-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.life-rack-item { display: grid; justify-items: center; width: 64px; cursor: pointer; touch-action: none; }
+.life-rack-item.is-selected { outline: 2px solid var(--brand); border-radius: 10px; }
+.life-rack-img { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
+.life-rack-name { font-size: 10px; font-weight: 700; color: var(--ink-mute); }
+
+/* ---------- 도마 ---------- */
+.life-board-stage {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px;
+  padding: 14px; border-radius: var(--radius-lg); background: linear-gradient(170deg, #fdf8f1, #f4e8d8);
+  border: 1px solid var(--line);
+}
+.life-board-slot { position: relative; display: grid; min-height: 300px; }
+.life-cuttingboard {
+  position: relative; border-radius: 18px; border: 4px solid #c99a63; background: repeating-linear-gradient(90deg, #e8c79a, #e8c79a 14px, #e2bd8b 14px, #e2bd8b 28px);
+  padding: 26px 12px 12px; min-height: 280px; display: flex; flex-direction: column; gap: 8px;
+}
+.life-cuttingboard-label { font-size: 12px; font-weight: 800; color: #7a5427; }
+.life-board-grid { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; align-items: flex-start; min-height: 150px; }
+.life-piece { width: 84px; height: 84px; display: grid; place-items: center; cursor: pointer; border-radius: 12px; touch-action: none; }
+.life-piece.is-selected { outline: 3px dashed var(--brand); outline-offset: -3px; background: rgba(255,255,255,.4); }
+.life-piece.is-on-plate { width: 58px; height: 58px; }
+.life-piece-art { width: 100%; height: 100%; display: grid; place-items: center; }
+.life-piece-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.life-piece-left .life-piece-art, .life-piece-right .life-piece-art { width: 74%; }
+.life-piece-q1 .life-piece-art, .life-piece-q2 .life-piece-art, .life-piece-q3 .life-piece-art, .life-piece-q4 .life-piece-art { width: 62%; }
+.life-board-count { font-size: 11.5px; font-weight: 800; color: #7a5427; }
+.life-knife {
+  position: absolute; right: 6px; top: 8px; display: grid; justify-items: center; gap: 2px;
+  width: 74px; padding: 6px; border-radius: 12px; background: #fffaf0; border: 1px solid #e2c9a5;
+  cursor: grab; touch-action: none; z-index: 2;
+}
+.life-knife-img { width: 66px; height: 66px; object-fit: contain; pointer-events: none; }
+.life-knife-label { font-size: 10.5px; font-weight: 700; color: #7a5427; }
+.life-plate-zone { display: grid; gap: 6px; align-content: start; justify-items: center; }
+.life-plate-label { font-size: 12px; font-weight: 800; color: #7a5427; align-self: start; }
+.life-plate {
+  position: relative; width: 100%; max-width: 230px; aspect-ratio: 1; display: grid; place-items: center;
+}
+.life-plate-img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; opacity: .9; }
+.life-plate-items { position: relative; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; align-content: center; width: 86%; height: 86%; }
+.life-plate-count { position: absolute; bottom: -4px; font-size: 11.5px; font-weight: 800; color: #7a5427; }
+
+/* ---------- 가스레인지 ---------- */
+.life-stove-stage {
+  display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, #fbf6f0, #efe4d7); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.life-safety {
+  padding: 9px 12px; border-radius: 12px; background: #fdeeea; border: 1px solid #f6cfc6;
+  color: #96392f; font-size: 12.5px; line-height: 1.5;
+}
+.life-stove-hot { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.life-burner {
+  position: relative; min-height: 300px; border-radius: 18px; padding: 34px 12px 14px;
+  background: linear-gradient(180deg, #8b827b, #6e6660 40%, #4a4441);
+  border: 2px solid #4a4441; display: grid; place-items: center; overflow: hidden;
+}
+.life-burner::before {
+  content: ''; position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%);
+  width: min(72%, 300px); aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(circle, #2c2825 0 42%, #49423d 43% 55%, #2f2a27 56% 100%);
+  box-shadow: inset 0 0 0 6px #3b3531, 0 0 0 8px #24211f, 0 0 26px rgba(0,0,0,.45);
+}
+.life-burner::after {
+  content: ''; position: absolute; inset: 8px 12px auto auto; width: 82px; height: 12px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 10px 6px, #d9d4cc 0 5px, transparent 6px),
+              radial-gradient(circle at 41px 6px, #d9d4cc 0 5px, transparent 6px),
+              radial-gradient(circle at 72px 6px, #d9d4cc 0 5px, transparent 6px);
+  opacity: .8;
+}
+.life-flame { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: none; gap: 8px; align-items: flex-end; }
+.life-flame.is-on { display: flex; }
+.life-flame i {
+  width: 14px; height: 26px; border-radius: 50% 50% 45% 45%;
+  background: linear-gradient(#ffd166, #f4842e 60%, #d94f45); filter: blur(.4px);
+  animation: life-flame .5s ease-in-out infinite alternate;
+}
+.life-flame i:nth-child(2) { animation-delay: .12s; height: 34px; }
+.life-flame i:nth-child(3) { animation-delay: .24s; height: 30px; }
+.life-flame i:nth-child(4) { animation-delay: .06s; }
+@keyframes life-flame { from { transform: scaleY(.86) translateY(2px); opacity: .86; } to { transform: scaleY(1.08) translateY(0); opacity: 1; } }
+.life-pan {
+  position: relative; z-index: 2; width: min(88%, 340px); min-height: 200px; border-radius: 18px;
+  border: 5px solid #9aa5ab; background: linear-gradient(160deg, #f0f3f5, #d7dee2);
+  padding: 10px; display: grid; gap: 6px; align-content: start;
+}
+.life-pan.is-fryingpan { border-radius: 50% 50% 20% 20%; min-height: 230px; }
+.life-pan-name { font-size: 12.5px; font-weight: 800; color: #4d5a60; }
+.life-pan-items { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.life-pan-item { position: relative; display: grid; justify-items: center; gap: 1px; width: 80px; padding: 4px; border-radius: 10px; background: rgba(255,255,255,.72); cursor: pointer; text-align: center; }
+.life-pan-item.is-selected { outline: 2px solid var(--brand); }
+.life-pan-item.is-cooking { background: #fff4e0; }
+.life-pan-item.is-done { background: #ffe9cf; box-shadow: 0 0 0 2px #f0b26a inset; }
+.life-pan-item-img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
+.life-pan-item-name { font-size: 11px; font-weight: 800; }
+.life-pan-item-badge { font-size: 9.5px; font-weight: 800; color: #8a5a12; }
+.life-bubbles { position: absolute; top: 0; right: 4px; font-size: 12px; }
+.life-steam { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 800; color: #7a6a5e; animation: life-steam 1.6s ease-in-out infinite; }
+@keyframes life-steam { 0%, 100% { opacity: .5; transform: translate(-50%, 0); } 50% { opacity: 1; transform: translate(-50%, -6px); } }
+.life-pan-empty {
+  position: relative; z-index: 2; min-height: 96px; width: min(86%, 320px); border-radius: 16px;
+  border: 3px dashed #b9c1c5; background: rgba(255,255,255,.4); color: #e8eef1;
+  font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer;
+}
+.life-stove-plate {
+  display: grid; gap: 6px; justify-items: center; padding: 12px; border-radius: 16px;
+  background: #fff; border: 1px solid var(--line); min-height: 200px; align-content: start;
+}
+.life-stove-plate-label { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+.life-stove-plate-img { width: 92px; height: 92px; object-fit: contain; }
+.life-stove-plate-items { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.life-dish-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: var(--bg-warm); font-size: 11px; font-weight: 700; }
+.life-dish-chip.is-done { background: #ffe9cf; }
+.life-dish-chip-img { width: 22px; height: 22px; object-fit: contain; }
+.life-stove-state { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.life-fire-badge { font-size: 12px; font-weight: 800; color: var(--ink-mute); }
+.life-fire-badge.is-on { color: #c2681f; }
+.life-stove-time { font-size: 11.5px; color: var(--ink-mute); }
+
+/* ---------- 전자레인지 ---------- */
+.life-micro-stage {
+  display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, #f8f8f6, #e9e9e4); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.life-micro {
+  position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 5 / 4; min-height: 250px;
+  border-radius: 20px; background: linear-gradient(160deg, #fdfdfb, #dcdcd4); border: 4px solid #cfcfc4;
+  box-shadow: var(--shadow-md); overflow: hidden;
+}
+.life-micro-cavity { position: absolute; inset: 12px 12px 12px 12px; border-radius: 12px; background: #2f3437; overflow: hidden; display: grid; place-items: center; }
+.life-micro-cavity.is-open { background: #3a4044; }
+.life-micro-light { position: absolute; inset: 0; background: radial-gradient(110% 80% at 50% 0%, rgba(255,240,190,.5), rgba(0,0,0,0) 70%); opacity: 0; transition: opacity .2s; }
+.life-micro.is-open .life-micro-light, .life-micro.is-running .life-micro-light { opacity: 1; }
+.life-micro-turntable {
+  position: relative; width: 78%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle, rgba(255,255,255,.16), rgba(255,255,255,.05) 70%, transparent);
+  border: 2px dashed rgba(255,255,255,.25);
+}
+.life-micro-turntable.is-spinning { animation: life-spin 1.4s linear infinite; }
+@keyframes life-spin { to { transform: rotate(360deg); } }
+.life-micro-container { width: 120px; height: 120px; display: grid; place-items: center; }
+.life-micro-container-img { width: 100%; height: 100%; object-fit: contain; }
+.life-micro-container.is-metal {
+  width: 88px; height: 88px; border-radius: 50%; border: 4px solid #9aa3a8;
+  background: repeating-linear-gradient(45deg, #ced6da, #ced6da 6px, #aeb8bd 6px, #aeb8bd 12px);
+  display: grid; place-items: center; color: #3c474c; font-weight: 800; font-size: 11px;
+}
+.life-micro-container.is-metal.is-foil { border-radius: 8px; }
+.life-micro-food { position: absolute; font-size: 10.5px; font-weight: 800; color: #fff; bottom: 6px; display: grid; justify-items: center; }
+.life-micro-food-img { width: 74px; height: 74px; object-fit: contain; }
+.life-micro-door {
+  position: absolute; inset: 0; z-index: 4; border: 0; cursor: pointer; font: inherit;
+  background: linear-gradient(150deg, #f4f4ee, #cfcfc5 70%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  transform-origin: right center; transition: transform .3s ease;
+}
+.life-micro.is-open .life-micro-door { transform: scaleX(.08); }
+.life-micro.is-open .life-micro-door-text { opacity: 0; }
+.life-micro-door-window { width: 62%; height: 52%; border-radius: 10px; border: 3px solid #b6b6ac; background: linear-gradient(160deg, rgba(120,130,134,.35), rgba(60,66,70,.55)); }
+.life-micro-door-text { font-size: 13.5px; font-weight: 800; color: #4b4b44; }
+.life-micro-door-handle { position: absolute; left: 10px; top: 32%; width: 10px; height: 34%; border-radius: 6px; background: linear-gradient(90deg, #a9a9a0, #e4e4db); }
+.life-micro-readout { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; }
+.life-micro-bubble { display: inline-flex; flex-direction: column; align-items: center; padding: 6px 14px; border-radius: 12px; background: #33383b; color: #b9f5d8; }
+.life-micro-clock { font-family: 'SF Mono', 'Menlo', monospace; font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+.life-micro-bubble-label { font-size: 10px; font-weight: 700; letter-spacing: .5px; }
+.life-micro-bubble.is-on .life-micro-clock { animation: life-blink 1s steps(2, start) infinite; }
+@keyframes life-blink { 50% { opacity: .55; } }
+.life-temp-badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #e9f1f7; color: #33627e; }
+.life-temp-badge[data-temp='1'] { background: #fdf0d9; color: #9a6416; }
+.life-temp-badge[data-temp='2'] { background: #fde4de; color: #b03b2f; }
+.life-micro-note { font-size: 11px; color: var(--ink-mute); }
+.life-notice { padding: 9px 12px; border-radius: 12px; background: var(--sun-soft); border: 1px solid #f2dcaa; font-size: 12.5px; line-height: 1.5; color: #7a5410; }
+.life-containers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.life-container-chip {
+  display: grid; gap: 2px; justify-items: center; padding: 7px 4px; border-radius: 12px; cursor: pointer;
+  border: 2px solid var(--line); background: #fff; font: inherit; color: var(--ink); min-width: 0; min-height: 92px;
+}
+.life-container-chip.is-safe { border-color: #bfe6d8; }
+.life-container-chip.is-unsafe { border-color: #f3c9c3; background: #fff8f7; }
+.life-container-chip.is-selected { box-shadow: 0 0 0 2px var(--brand) inset; }
+.life-container-img { width: 42px; height: 42px; object-fit: contain; }
+.life-container-draw { width: 38px; height: 38px; border-radius: 8px; background: repeating-linear-gradient(45deg, #ced6da, #ced6da 4px, #aeb8bd 4px, #aeb8bd 8px); border: 2px solid #9aa3a8; }
+.life-container-draw.is-foil { border-radius: 2px; }
+.life-container-name { font-size: 11.5px; font-weight: 800; }
+.life-container-note { font-size: 9.5px; color: var(--ink-mute); text-align: center; line-height: 1.25; }
+.life-time-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.life-time.is-active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); }
+
+/* ---------- 식탁 ---------- */
+.life-table-stage {
+  display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, #fdf8f1, #f3e7d6); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.life-tabletop {
+  position: relative; width: 100%; max-width: 620px; margin: 0 auto; aspect-ratio: 4 / 3;
+  padding: 54px 92px;
+}
+.life-tabletop-inner {
+  position: relative; width: 100%; height: 100%; border-radius: 46% / 40%;
+  background: radial-gradient(70% 70% at 50% 40%, #f0d3a8, #d9b07c);
+  border: 6px solid #b98b57; box-shadow: inset 0 0 40px rgba(120,70,30,.25), var(--shadow-md);
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);
+  gap: 4px; padding: 10px; justify-items: center; align-items: center;
+}
+.life-mat {
+  position: relative; width: 100%; max-width: 150px; min-height: 62px; border-radius: 12px;
+  border: 2px dashed rgba(122,84,39,.3); background: rgba(255,255,255,.22);
+  display: grid; place-items: center; gap: 2px; padding: 4px; cursor: pointer; text-align: center;
+}
+.life-mat:hover { background: rgba(255,255,255,.4); }
+.life-mat-mom { grid-area: 1 / 2; }
+.life-mat-dad { grid-area: 2 / 1; }
+.life-mat-center { grid-area: 2 / 2; }
+.life-mat-boy { grid-area: 2 / 3; }
+.life-mat-girl { grid-area: 3 / 2; }
+.life-mat-label { font-size: 10px; font-weight: 800; color: #6d4a20; }
+.life-mat-empty { font-size: 15px; color: rgba(109,74,32,.45); font-weight: 800; }
+.life-dish { position: relative; display: grid; place-items: center; width: 100%; cursor: pointer; }
+.life-dish.is-selected .life-dish-img { filter: drop-shadow(0 0 5px rgba(226,100,138,.9)); }
+.life-dish-img { width: 66px; height: 66px; object-fit: contain; }
+.life-dish-foods { position: absolute; inset: 0; display: flex; flex-wrap: wrap; gap: 1px; justify-content: center; align-content: center; }
+.life-food-chip {
+  display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255,255,255,.92); border: 1px solid rgba(122,84,39,.25); font: inherit;
+  font-size: 9.5px; font-weight: 800; color: #5b3f1a; cursor: pointer; max-width: 100%;
+}
+.life-food-chip.is-selected { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); }
+.life-food-chip-img { width: 18px; height: 18px; object-fit: contain; }
+.life-person { position: absolute; display: grid; place-items: center; }
+.life-person-img { width: 76px; height: 76px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(80,50,20,.28)); }
+.life-person-mom { left: 50%; top: 0; transform: translateX(-50%); }
+.life-person-girl { left: 50%; bottom: 0; transform: translateX(-50%); }
+.life-person-dad { left: 0; top: 50%; transform: translateY(-50%); }
+.life-person-boy { right: 0; top: 50%; transform: translateY(-50%); }
+.life-stain {
+  position: absolute; left: 46%; top: 58%; width: 54px; height: 34px; border-radius: 50%;
+  border: 0; background: radial-gradient(circle at 40% 40%, rgba(150,100,40,.65), rgba(120,80,30,.35) 60%, transparent 70%);
+  cursor: pointer; font: inherit; font-size: 9px; font-weight: 800; color: #fff8e8; transform: rotate(-12deg);
+}
+.life-cleared { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.life-cleared-item { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #f1ece4; color: var(--ink-soft); }
+
+/* ---------- 끌기 고스트 ---------- */
+.life-ghost {
+  position: fixed; z-index: 9999; transform: translate(-50%, -50%); pointer-events: none;
+  padding: 7px 12px; border-radius: 999px; background: rgba(46,42,40,.86); color: #fff;
+  font-size: 12.5px; font-weight: 800; box-shadow: var(--shadow-md);
+}
+.is-dragging { opacity: .45; }
+
+@media (max-width: 1080px) {
+  .life-workspace { grid-template-columns: minmax(0, 1fr); }
+  .life-side { position: static; }
+  .life-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .life-stove-hot { grid-template-columns: minmax(0, 1fr); }
+  .life-board-stage { grid-template-columns: minmax(0, 1fr); }
+  .life-plate { max-width: 180px; margin: 0 auto; }
+  .life-tabletop { padding: 44px 66px; }
+  .life-person-img { width: 62px; height: 62px; }
+}
+@media (max-width: 560px) {
+  .life-head { gap: 2px; }
+  .life-head .page-sub { display: none; }
+  .life-head .page-head-actions { display: none; }
+  .life-toolbar { gap: 6px; padding: 8px; margin-bottom: 10px; }
+  .life-mode-group { width: 100%; }
+  .life-mode { flex: 1 1 0; padding: 8px 4px; font-size: 12.5px; min-height: 38px; }
+  .life-tools { width: 100%; gap: 6px; }
+  .life-tools .btn { flex: 0 1 auto; font-size: 11.5px; padding: 6px 8px; min-height: 36px; }
+  .life-tools .select { flex: 0 1 122px; min-width: 108px; }
+  .life-spot[data-area="fridge"] { left: 16% !important; top: 22% !important; }
+  .life-spot[data-area="sink"] { left: 38% !important; top: 36% !important; }
+  .life-spot[data-area="board"] { left: 50% !important; top: 52% !important; }
+  .life-spot[data-area="stove"] { left: 70% !important; top: 30% !important; }
+  .life-spot[data-area="microwave"] { left: 72% !important; top: 12% !important; }
+  .life-spot[data-area="table"] { left: 50% !important; top: 82% !important; }
+  .life-cards { grid-template-columns: minmax(0, 1fr); }
+  .life-card { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .life-card-art { width: 52px; height: 52px; }
+  .life-kitchen-stage { aspect-ratio: 4 / 3; max-height: 320px; }
+  .life-spot { padding: 7px 9px; font-size: 11.5px; gap: 4px; max-width: 42%; }
+  .life-spot-ico { font-size: 15px; }
+  .life-kitchen-tip { font-size: 10.5px; left: 8px; bottom: 8px; }
+  .life-fridge-shell { max-height: 460px; aspect-ratio: 3 / 4; }
+  .life-fridge-item { width: 54px; }
+  .life-fridge-item-img { width: 40px; height: 40px; }
+  .life-big { grid-template-columns: minmax(0, 1fr); }
+  .life-big-btn { min-height: 50px; font-size: 14px; }
+  .life-tray { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+  .life-tabletop { padding: 38px 46px; aspect-ratio: 1 / 1; }
+  .life-person-img { width: 46px; height: 46px; }
+  .life-tabletop-inner { padding: 6px; border-width: 5px; }
+  .life-mat { min-height: 54px; }
+  .life-mat-label { font-size: 8.5px; }
+  .life-dish-img { width: 50px; height: 50px; }
+  .life-food-chip { font-size: 8.5px; padding: 0 4px; }
+  .life-food-chip-img { width: 14px; height: 14px; }
+  .life-person-dad { left: 0; }
+  .life-person-boy { right: 0; }
+  .life-micro { aspect-ratio: 4 / 3; }
+  .life-direct-text { font-size: 16px; }
+  .life-direct-pick { flex: 1 1 100%; }
+  .life-board-slot { min-height: 240px; }
+  .life-cuttingboard { min-height: 220px; }
+  .life-piece { width: 68px; height: 68px; }
+  .life-knife { width: 58px; }
+  .life-knife-img { width: 50px; height: 50px; }
+  .life-burner { min-height: 240px; }
+}
+@media (max-width: 400px) {
+  .life-spot { font-size: 10.5px; padding: 6px 8px; }
+  .life-person-img { width: 40px; height: 40px; }
+  .life-tabletop { padding: 32px 34px; aspect-ratio: 10 / 9; }
+}
